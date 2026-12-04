@@ -266,7 +266,7 @@ using SymBasis.Miscs: combos_spin_sum, perm_k, perm_wrapper
                 bi for bi in BaseInt(UInt(0); base=3):BaseInt(UInt(3^3-1); base=3)
                 if digit_sig(bi, 3, 3) in sigs
             ]
-            @test basis(dofo2, 3, Sz_sym2ₛ[i]).states == expected
+            @test basis_states(basis(dofo2, 3, Sz_sym2ₛ[i])) == expected
         end
     end
 
@@ -422,7 +422,7 @@ using SymBasis.Miscs: combos_spin_sum, perm_k, perm_wrapper
             # Same sector as the uncollapsed representation: the Sz = 0 states of two
             # spin-1 sites are |0,2⟩, |1,1⟩ and |2,0⟩, of which the flip-even/odd
             # combination keeps two resp. one.
-            states = basis(dofo2, 2, Z_sym2).states
+            states = basis_states(basis(dofo2, 2, Z_sym2))
             @test states == (
                 z == 1 ?
                 [BaseInt(UInt(2); base=3), BaseInt(UInt(4); base=3)] :
@@ -912,7 +912,7 @@ using SymBasis.Miscs: combos_spin_sum, perm_k, perm_wrapper
 
         # The collapse must not change the sector: |↓↑⟩, |↑↓⟩, |0,↑↓⟩ and |↑↓,0⟩ are the
         # four N_up = N_down = 1 states of two sites.
-        @test basis(dofo1, 2, N_sym1).states ==
+        @test basis_states(basis(dofo1, 2, N_sym1)) ==
             [BaseInt(UInt(v); base=4) for v in (3, 6, 9, 12)]
 
         # N=3, n_up=1, n_down=0: only one digit-count cycle (2 empties, 1 up-only)
@@ -1020,7 +1020,7 @@ using SymBasis.Miscs: combos_spin_sum, perm_k, perm_wrapper
 
             # Every candidate really does enter the basis: these groups act trivially, so
             # the sector dimension equals the candidate count.
-            @test length(basis(dofo, N, sg).states) == length(cand)
+            @test length(basis_states(basis(dofo, N, sg))) == length(cand)
         end
 
         # Sector dimensions against independently computed expectations.
@@ -1041,7 +1041,7 @@ using SymBasis.Miscs: combos_spin_sum, perm_k, perm_wrapper
         for (max_occ, N, total) in ((2, 6, 6), (3, 5, 7), (2, 7, 5))
             dofo_b = dof_object(Boson(max_occ))
             sg = sym(TotalBosonicNumber(total, N), dofo_b)
-            @test length(basis(dofo_b, N, sg).states) ==
+            @test length(basis_states(basis(dofo_b, N, sg))) ==
                 n_bounded_vectors(N, max_occ, total)
         end
 
@@ -1050,7 +1050,8 @@ using SymBasis.Miscs: combos_spin_sum, perm_k, perm_wrapper
         dofo_sf = dof_object(SpinfulFermion(1 // 2, 2))
         for (nu, nd, N) in ((2, 3, 5), (3, 3, 6), (1, 4, 6))
             sg = sym(TotalSpinfulFermionicNumber(nu, nd, N), dofo_sf)
-            @test length(basis(dofo_sf, N, sg).states) == binomial(N, nu) * binomial(N, nd)
+            @test length(basis_states(basis(dofo_sf, N, sg))) ==
+                binomial(N, nu) * binomial(N, nd)
         end
 
         # Blocks past a size threshold are filled in parallel, one task per
@@ -1110,7 +1111,7 @@ using SymBasis.Miscs: combos_spin_sum, perm_k, perm_wrapper
                 @test issorted(c)
                 @test allunique(c)
                 @test c == candidates(sg, V, N)
-                @test length(basis(dofo, N, sg).states) == length(c)
+                @test length(basis_states(basis(dofo, N, sg))) == length(c)
             end
         end
     end

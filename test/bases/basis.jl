@@ -25,9 +25,11 @@ function test_basis_result(dofo, N, args...;
     check_commutative=false)
     b = basis(dofo, N, args...; is_sorted=true)
     check_commutative && @test is_commutative(b, last(args))
-    @test b.states == expected_states
+    @test basis_states(b) == expected_states
     @test b.norms == expected_norms
-    test_unsorted_basis(dofo, N, args...; sorted_states=b.states, sorted_norms=b.norms)
+    test_unsorted_basis(
+        dofo, N, args...; sorted_states=basis_states(b), sorted_norms=b.norms
+    )
     return b
 end
 
@@ -39,26 +41,34 @@ end
         Tsg = sym(Translational(0, mod1.((1:N) .+ 1, N)), dofo)
         b = basis(dofo, N, sz ∘ Tsg)
 
-        # Bases from `basis` come out sorted, so lookups take the binary-search path.
-        @test b.sorted
-        @test issorted(b.states)
-        @test all(i -> state_index(b, b.states[i]) == i, eachindex(b.states))
-        @test all(s -> s ∈ b, b.states)
+        @test issorted(basis_states(b))
+        @test basis_states(b) === b.index_map.keys
+        @test_deprecated b.states
+        if Base.JLOptions().depwarn != 2
+            @test (@test_deprecated b.states) === basis_states(b)
+        end
+        @test all(i -> state_index(b, basis_states(b)[i]) == i, eachindex(basis_states(b)))
+        @test all(s -> s ∈ b, basis_states(b))
 
         # The all-ones state has maximal magnetization, so it cannot be in the Sz = 0
         # sector and must be reported absent by both entry points.
         absent = BaseInt(UInt(2^N - 1); base=2)
-        @test !(absent in b.states)
+        @test !(absent in basis_states(b))
         @test state_index(b, absent) === nothing
         @test !(absent ∈ b)
 
-        # Linear-scan fallback for a basis that is not in ascending order.
-        ub = Basis(reverse(collect(b.states)), reverse(collect(b.norms)), b.sg)
-        @test !ub.sorted
-        @test all(i -> state_index(ub, ub.states[i]) == i, eachindex(ub.states))
-        @test all(s -> s ∈ ub, ub.states)
+        # A basis that is not in ascending order.
+        ub = Basis(reverse(collect(basis_states(b))), reverse(collect(b.norms)), b.sg)
+        @test all(
+            i -> state_index(ub, basis_states(ub)[i]) == i, eachindex(basis_states(ub))
+        )
+        @test all(s -> s ∈ ub, basis_states(ub))
         @test state_index(ub, absent) === nothing
         @test !(absent ∈ ub)
+
+        @test_throws ArgumentError Basis(
+            [basis_states(b)[1], basis_states(b)[2], basis_states(b)[1]], [1.0, 1.0, 1.0]
+        )
 
         # Empty basis edge case.
         @test_throws ArgumentError Basis(
@@ -77,24 +87,24 @@ end
 
         # Test that Basis is properly constructed
         @test b isa Basis
-        @test length(b.states) == 2^N
+        @test length(basis_states(b)) == 2^N
         @test length(b.norms) == 2^N
 
         # Test iterator protocol - destructuring
         states_unpacked, norms_unpacked = b
-        @test states_unpacked == b.states
+        @test states_unpacked == basis_states(b)
         @test norms_unpacked == b.norms
 
         # Basis is destructurable but not iterable
         states3, norms3, sg3 = b
-        @test states3 === b.states
+        @test states3 === basis_states(b)
         @test norms3 === b.norms
         @test sg3 === b.sg
         (only_states,) = b
-        @test only_states === b.states
+        @test only_states === basis_states(b)
         destr2(x) = ((s, n)=x; s)
         destr3(x) = ((s, n, g)=x; g)
-        @test (@inferred destr2(b)) === b.states
+        @test (@inferred destr2(b)) === basis_states(b)
         @test (@inferred destr3(b)) === b.sg
         destr2(b)
         destr3(b)
@@ -110,13 +120,13 @@ end
         summary_str = sprint(summary, b)
         @test occursin("Basis", summary_str)
         @test occursin("with", summary_str)
-        @test occursin(string(length(b.states)), summary_str)
+        @test occursin(string(length(basis_states(b))), summary_str)
         @test occursin("states", summary_str)
 
         # Test Base.show with compact mode
         compact_str = sprint(show, b; context=:compact => true)
         @test occursin("Basis", compact_str)
-        @test occursin("states=$(length(b.states))", compact_str)
+        @test occursin("states=$(length(basis_states(b)))", compact_str)
         @test occursin("norms=$(length(b.norms))", compact_str)
 
         # Test Base.show without compact mode
@@ -128,7 +138,7 @@ end
         # Test Base.show with MIME"text/plain" for regular basis
         plain_str = sprint(show, MIME("text/plain"), b)
         @test occursin("Basis", plain_str)
-        @test occursin("with $(length(b.states)) states", plain_str)
+        @test occursin("with $(length(basis_states(b))) states", plain_str)
         @test occursin("states:", plain_str)
         @test occursin("norms :", plain_str)
         @test occursin("first", plain_str)
@@ -147,9 +157,9 @@ end
         b_large = basis(dofo, N_large; is_sorted=true)
         large_str = sprint(show, MIME("text/plain"), b_large; context=:limit => true)
         @test occursin("Basis", large_str)
-        @test occursin("with $(length(b_large.states)) states", large_str)
+        @test occursin("with $(length(basis_states(b_large))) states", large_str)
         # Should show first 10 states and potentially ellipsis
-        if length(b_large.states) > 10
+        if length(basis_states(b_large)) > 10
             @test occursin("⋮", large_str)
         end
 
@@ -169,10 +179,10 @@ end
         b2 = basis(dofo, N; is_sorted=true)
 
         # Basis with different norms
-        b_diff_norms = Basis(b1.states, 2 .* b1.norms)
+        b_diff_norms = Basis(basis_states(b1), 2 .* b1.norms)
 
         # Basis with different states (sorted in descending order)
-        b_diff_states = Basis(reverse(b1.states), b1.norms)
+        b_diff_states = Basis(reverse(basis_states(b1)), b1.norms)
 
         # isequal: equal bases
         @test isequal(b1, b2)
@@ -216,8 +226,8 @@ end
         @test isequal(b1, b_diff_norms) == (b1 == b_diff_norms)
 
         # NaN norms: isequal (and hash) hold, == does not
-        bn1 = Basis(b1.states, [NaN, 1.0, 1.0, 1.0])
-        bn2 = Basis(copy(b1.states), [NaN, 1.0, 1.0, 1.0])
+        bn1 = Basis(basis_states(b1), [NaN, 1.0, 1.0, 1.0])
+        bn2 = Basis(copy(basis_states(b1)), [NaN, 1.0, 1.0, 1.0])
         @test isequal(bn1, bn2)
         @test !(bn1 == bn2)
         @test hash(bn1) == hash(bn2)
@@ -225,14 +235,14 @@ end
         @test !isequal(bn1, b1)
 
         # signed zero norms: == true, isequal false
-        bz1 = Basis(b1.states, [0.0, 1.0, 1.0, 1.0])
-        bz2 = Basis(copy(b1.states), [-0.0, 1.0, 1.0, 1.0])
+        bz1 = Basis(basis_states(b1), [0.0, 1.0, 1.0, 1.0])
+        bz2 = Basis(copy(basis_states(b1)), [-0.0, 1.0, 1.0, 1.0])
         @test bz1 == bz2
         @test !isequal(bz1, bz2)
         @test hash(bz1) != hash(bz2)
 
         # different norm types are never equal (no cross-type method)
-        b32 = Basis(b1.states, Float32.(b1.norms))
+        b32 = Basis(basis_states(b1), Float32.(b1.norms))
         @test !isequal(b1, b32)
         @test b1 != b32
     end
@@ -1058,7 +1068,7 @@ end
             # N_up = N_down = 1 on three sites: nine states in three orbits of three, so
             # three representatives, each of norm 3.
             b = basis(dofo, N, csg)
-            @test b.states == [bi"003"4, bi"012"4, bi"021"4]
+            @test basis_states(b) == [bi"003"4, bi"012"4, bi"021"4]
             @test b.norms == [3.0, 3.0, 3.0]
 
             # bi"003"4 is a lone doublon: even parity, so translation never signs it.
@@ -1405,8 +1415,8 @@ end
                     csg = sgSz ∘ sym(Rotational(0, perm_R3), dofo)
                     b = basis(dofo, N, csg; is_sorted=true)
                     @test is_commutative(b, csg)
-                    @test length(b.states) == 1
-                    @test b.states == [bi"222222222"3]
+                    @test length(basis_states(b)) == 1
+                    @test basis_states(b) == [bi"222222222"3]
                     @test b.norms == Float64[16]
                 end
 
@@ -1414,7 +1424,7 @@ end
                     csg = sgSz ∘ sym(Rotational(r, perm_R3), dofo)
                     b = basis(dofo, N, csg; is_sorted=true)
                     @test is_commutative(b, csg)
-                    @test length(b.states) == 0
+                    @test length(basis_states(b)) == 0
                 end
             end
 
@@ -1653,7 +1663,7 @@ end
 
                 ss_q4 = SpinMultipole(-10 // 1, w2, N; rank=2)
                 b_empty = basis(dofo, N, sg_sz ∘ sym(ss_q4, dofo); is_sorted=true)
-                @test isempty(b_empty.states)
+                @test isempty(basis_states(b_empty))
             end
 
             @testset "spin-1" begin
@@ -1677,7 +1687,7 @@ end
 
                 ss_qm10_w2 = SpinMultipole(-10 // 1, w2, N; rank=2)
                 b_empty = basis(dofo, N, sg_sz ∘ sym(ss_qm10_w2, dofo); is_sorted=true)
-                @test isempty(b_empty.states)
+                @test isempty(basis_states(b_empty))
             end
         end
     end
@@ -1737,7 +1747,7 @@ end
                 csg = csgTP ∘ sym(FermionicSpinInversion(1, N), dofo)
                 b = basis(dofo, N, csg; is_sorted=true)
                 @test is_commutative(b, csg)
-                @test isempty(b.states)
+                @test isempty(basis_states(b))
             end
 
             @testset "z = -1" begin
@@ -1775,7 +1785,8 @@ end
             )
                 b = basis(dofo, N, csg)
                 expected = basis(ref, N, ref_csg)
-                @test [s.value for s in b.states] == [s.value for s in expected.states]
+                @test [s.value for s in basis_states(b)] ==
+                    [s.value for s in basis_states(expected)]
                 @test b.norms == expected.norms
                 csg isa CombSymGroup && @test is_commutative(b, csg)
             end
@@ -1789,15 +1800,15 @@ end
             dofo = dof_object(Spin(1 // 2; T=UInt128))
             csg = sym(TotalMagnetization(-N // 2 + 1, N), dofo)
             b = basis(dofo, N, csg)
-            @test length(b.states) == N
-            @test all(s -> count_ones(s.value) == 1, b.states)
+            @test length(basis_states(b)) == N
+            @test all(s -> count_ones(s.value) == 1, basis_states(b))
         end
 
         # A state space that exactly saturates `T` is still unusable -- `B^N` is needed as a
         # one-past-the-end sentinel -- but must say so rather than silently yield nothing.
         @test_throws ArgumentError basis(dof_object(Spin(1 // 2; T=UInt64)), 64)
         @test_throws ArgumentError basis(dof_object(Spin(1 // 2; T=UInt128)), 128)
-        @test length(basis(dof_object(Spin(1 // 2; T=UInt16)), 15).states) == 2^15
+        @test length(basis_states(basis(dof_object(Spin(1 // 2; T=UInt16)), 15))) == 2^15
     end
 
     @testset "is_commutative without a CombSymGroup" begin
@@ -1830,8 +1841,8 @@ end
             sz = sym(TotalMagnetization(0 // 1, N), dofo)
             tr = sym(Translational(0, mod1.((1:N) .+ 1, N)), dofo)
             b = basis(dofo, N, sz ∘ tr)
-            @test length(b.states) == n_orbits
-            @test issorted(b.states)
+            @test length(basis_states(b)) == n_orbits
+            @test issorted(basis_states(b))
             @test all(>(0), b.norms)
             @test is_commutative(b, sz ∘ tr)
         end

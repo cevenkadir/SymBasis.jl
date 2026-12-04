@@ -100,8 +100,8 @@ export basis
 using .Bases: is_commutative, representative
 export is_commutative, representative
 
-using .Bases: state_index
-export state_index
+using .Bases: state_index, basis_states
+export state_index, basis_states
 
 # Precompile the common construction flows on tiny systems, so the first real `basis`
 # call in a session does not pay for compiling the whole pipeline.
@@ -123,7 +123,7 @@ using PrecompileTools: @setup_workload, @compile_workload
         b = basis(spin, N, sz_tr)
         basis(spin, N, sz ∘ tr ∘ rf)
         basis(spin, N, sz_tr; is_sorted=true)
-        st = first(b.states)
+        st = first(basis_states(b))
         representative(st, sz_tr)
         state_index(b, st)
         is_commutative(b, sz_tr)

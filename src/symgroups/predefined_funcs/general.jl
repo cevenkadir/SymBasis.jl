@@ -5,11 +5,7 @@ using SymBasis.DigitBase: BaseInt, permute, count, flip, read
 
 # START -- check and apply functions for predefined symmetries
 """
-    check_perm(
-        p::NamedTuple,
-        state::SymBasis.DigitBase.BaseInt{T,Ti,B},
-        prev_bool::Bool
-    ) where {T,Ti,B}
+    check_perm(p::NamedTuple, state::SymBasis.DigitBase.BaseInt, prev_bool::Bool)
 
 Check if the given state is invariant under the permutation `p.perm`. Since permutations are
 symmetries, this function always returns `prev_bool` unchanged.
@@ -23,22 +19,18 @@ digit power table `pows`) used by [`apply_perm`](@ref) and
 
 # Arguments
 - `p::NamedTuple`: A named tuple containing at least a `perm` field.
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The state to be checked.
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref): The state to be checked.
 - `prev_bool::Bool`: The previous boolean value to be combined with the check result.
 
 # Returns
 - `Bool`: The combined result of the previous boolean and the check (always `prev_bool`).
 """
-function check_perm(
-    p::NamedTuple,
-    state::BaseInt{T,Ti,B},
-    prev_bool::Bool,
-) where {T,Ti,B}
+function check_perm(p::NamedTuple, state::BaseInt, prev_bool::Bool)
     return prev_bool
 end
 
 """
-    _perm_cycle(perm::AbstractVector{Ti}, dofo::DoFObject{B,T_s,T,Ti}) where {B,T_s,T,Ti}
+    _perm_cycle(perm::AbstractVector{<:Integer}, dofo::DoFObject{B,<:Any,T}) where {B,T}
 
 Build the cycle named tuple for a permutation symmetry element. Besides the (possibly
 bit-wrapped) permutation itself, the tuple carries data precomputed once per cycle so the
@@ -51,11 +43,11 @@ number of fermions, e.g. a doubly-occupied site, never contributes a sign under 
 permutation).
 """
 function _perm_cycle(
-    perm::AbstractVector{Ti},
-    dofo::DoFObject{B,T_s,T,Ti},
-) where {B,T_s,T,Ti}
+    perm::AbstractVector{<:Integer},
+    dofo::DoFObject{B,<:Any,T},
+) where {B,T}
     ip = Base.invperm(perm)
-    # `T`, not the permutation's own `Ti`: the wrapper is applied to `BaseInt{T,Ti,2}` states.
+    # `T`, not the permutation's own element type: the wrapper is applied to `BaseInt{T,Ti,2}` states.
     wrapped = perm_wrapper(perm, B, T)
     if dofo.type == :SpinfulFermion
         parity = ntuple(d -> isodd(length(dofo.ldof[d])), B)
@@ -74,10 +66,7 @@ function _perm_cycle(
 end
 
 """
-    apply_perm(
-        p::NamedTuple,
-        state::SymBasis.DigitBase.BaseInt{T,Ti,B}
-    ) where {T,Ti,B}
+    apply_perm(p::NamedTuple, state::SymBasis.DigitBase.BaseInt)
 
 Apply the permutation `p.perm` to the given state.
 
@@ -93,16 +82,13 @@ path (via `BitPermutations.bitpermute`) when `p.perm` is a `BitPermutation` (bas
 
 # Arguments
 - `p::NamedTuple`: A named tuple containing at least a `perm` field.
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The state to which the
-    permutation will be applied.
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref): The state to which the permutation will
+    be applied.
 
 # Returns
-- [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The state after applying the permutation.
+- [`SymBasis.DigitBase.BaseInt`](@ref): The state after applying the permutation.
 """
-function apply_perm(
-    p::NamedTuple,
-    state::BaseInt{T,Ti,B},
-) where {T,Ti,B}
+function apply_perm(p::NamedTuple, state::BaseInt)
     # Cycles built by `sym(...)` for B > 2 carry the inverse permutation and a digit power
     # table, allowing a single-pass, allocation-free permutation. (`haskey` on a NamedTuple
     # is resolved at compile time.)
@@ -112,10 +98,7 @@ function apply_perm(
     return _apply_perm(p.perm, state)
 end
 
-function _apply_perm(
-    perm::AbstractVector{<:Integer},
-    state::BaseInt{T,Ti,B},
-) where {T,Ti,B}
+function _apply_perm(perm::AbstractVector{<:Integer}, state::BaseInt)
     return permute(state, perm)
 end
 
@@ -244,10 +227,10 @@ Base.hash(w::WeightedCounts, h::UInt) = hash(w.sigs, hash(w.targets, hash(w.weig
 
 """
     _check_wc(
-        state::SymBasis.DigitBase.BaseInt{T,Ti,B},
+        state::SymBasis.DigitBase.BaseInt{T,<:Any,B},
         wc::SymBasis.SymGroups.WeightedCounts{K,B},
         N::Integer
-    ) where {T,Ti,B,K}
+    ) where {T,B,K}
 
 Internal single-pass membership test for a [`SymBasis.SymGroups.WeightedCounts`](@ref)
 sector: accumulate the `K` weighted digit sums over the `N` digits of `state` and compare
@@ -255,8 +238,8 @@ them against the targets. Because the weights are non-negative the partial sums 
 monotone, so the walk bails out as soon as one of them overshoots its target.
 """
 @inline function _check_wc(
-    state::BaseInt{T,Ti,B}, wc::WeightedCounts{K,B}, N::Integer
-) where {T,Ti,B,K}
+    state::BaseInt{T,<:Any,B}, wc::WeightedCounts{K,B}, N::Integer
+) where {T,B,K}
     BB = T(B)
     weights = wc.weights
     targets = wc.targets
@@ -312,10 +295,10 @@ end
 """
     _counts_cycles(
         cycles,
-        weight_lists::NTuple{K,<:AbstractVector{<:Integer}},
+        weight_lists::NTuple{<:Any,<:AbstractVector{<:Integer}},
         ::Val{B},
         N::Integer
-    ) where {K,B}
+    ) where {B}
 
 `cycles` collapsed into a single [`SymBasis.SymGroups.WeightedCounts`](@ref) cycle via
 [`_weighted_count_cycle`](@ref), or `cycles` itself when that collapse declines. Every `sym`
@@ -325,20 +308,20 @@ once instead of being retyped at each call site.
 """
 function _counts_cycles(
     cycles,
-    weight_lists::NTuple{K,<:AbstractVector{<:Integer}},
+    weight_lists::NTuple{<:Any,<:AbstractVector{<:Integer}},
     ::Val{B},
     N::Integer,
-) where {K,B}
+) where {B}
     collapsed = _weighted_count_cycle(cycles, weight_lists, Val(B), N)
     return collapsed === nothing ? cycles : [collapsed]
 end
 
 """
     check_Ns(
-        p::NamedTuple{names,NT},
+        p::NamedTuple{<:Any,<:Tuple{Vararg{Integer}}},
         state::SymBasis.DigitBase.BaseInt,
         prev_bool::Bool,
-    ) where {names,NT<:Tuple{Vararg{Integer}}}
+    )
 
 Check if the given state has the specified digit counts as defined in the named tuple `p`.
 Since this is a symmetry check, the result is combined with `prev_bool`.
@@ -346,7 +329,8 @@ Since this is a symmetry check, the result is combined with `prev_bool`.
 `check_Nₛ` is a Unicode alias of this function, kept for backward compatibility.
 
 # Arguments
-- `p::NamedTuple{names,NT}`: A named tuple containing the digit counts.
+- `p::NamedTuple{<:Any,<:Tuple{Vararg{Integer}}}`: A named tuple containing the digit
+    counts.
 - `state::`[`SymBasis.DigitBase.BaseInt`](@ref): The state to be checked.
 - `prev_bool::Bool`: The previous boolean value to be combined with the check result.
 
@@ -354,19 +338,19 @@ Since this is a symmetry check, the result is combined with `prev_bool`.
 - `Bool`: The combined result of the previous boolean and the digit count check.
 """
 function check_Ns(
-    p::NamedTuple{names,NT},
+    p::NamedTuple{<:Any,<:Tuple{Vararg{Integer}}},
     state::BaseInt,
     prev_bool::Bool,
-) where {names,NT<:Tuple{Vararg{Integer}}}
+)
     return prev_bool * _check_Ns(state, p)
 end
 
 """
     check_Ns(
-        p::NamedTuple{names,<:Tuple{SymBasis.SymGroups.WeightedCounts,Integer}},
+        p::NamedTuple{<:Any,<:Tuple{SymBasis.SymGroups.WeightedCounts,Integer}},
         state::SymBasis.DigitBase.BaseInt,
         prev_bool::Bool
-    ) where {names}
+    )
 
 Collapsed form of the digit-count check: instead of testing one fixed signature, test the
 conserved quantity carried by `p.wc` in a single pass over the digits (see
@@ -375,10 +359,10 @@ multi-signature sectors built by `sym` for `TotalBosonicNumber`, `TotalMagnetiza
 `TotalSpinfulFermionicNumber`.
 """
 function check_Ns(
-    p::NamedTuple{names,<:Tuple{WeightedCounts,Integer}},
+    p::NamedTuple{<:Any,<:Tuple{WeightedCounts,Integer}},
     state::BaseInt,
     prev_bool::Bool,
-) where {names}
+)
     return prev_bool && _check_wc(state, p.wc, p.N)
 end
 
@@ -388,25 +372,22 @@ _enumerates_by_digit_count(::typeof(check_Ns)) = true
 
 """
     _check_Ns(
-        state::SymBasis.DigitBase.BaseInt{T,Ti,B},
-        p::NamedTuple{names}
-    ) where {T,Ti,B,names}
+        state::SymBasis.DigitBase.BaseInt{T,<:Any,B},
+        p::NamedTuple
+    ) where {T,B}
 
 Internal function to check if the given state has the specified digit counts as defined in
 the named tuple `p`. Accepts any named tuple that contains the fields `N`, `N0`, `N1`, ...,
 `N(B-1)` (e.g. from both `check_Ns` and `check_flip` parameter tuples).
 
 # Arguments
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The state to be checked.
-- `p::NamedTuple{names}`: A named tuple containing at least the digit count fields.
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,<:Any,B}`: The state to be checked.
+- `p::NamedTuple`: A named tuple containing at least the digit count fields.
 
 # Returns
 - `Bool`: `true` if the state has the specified digit counts, `false` otherwise.
 """
-function _check_Ns(
-    state::BaseInt{T,Ti,B},
-    p::NamedTuple{names},
-) where {T,Ti,B,names}
+function _check_Ns(state::BaseInt{T,<:Any,B}, p::NamedTuple) where {T,B}
     BB = T(B)
     targets = _digit_targets(p, Val(B))
     counts = ntuple(_ -> 0, Val(B))
@@ -433,32 +414,33 @@ end
 
 """
     _check_Ns(
-        state::SymBasis.DigitBase.BaseInt{T,Ti,2},
+        state::SymBasis.DigitBase.BaseInt{<:Any,<:Any,2},
         p::NamedTuple{N0::TN, N1::TN, N::TN}
-    ) where {T,Ti,TN<:Integer}
+    ) where {TN<:Integer}
 
 Internal function to check if the given binary state has the specified counts of 0s and 1s
 as defined in the named tuple `p`.
 
 # Arguments
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,2}`: The binary state to be checked.
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{<:Any,<:Any,2}`: The binary state to be
+    checked.
 - `p::NamedTuple{N0::TN, N1::TN, N::TN}`: A named tuple containing the counts of 0s and 1s.
 
 # Returns
 - `Bool`: `true` if the state has the specified counts of 0s and 1s, `false` otherwise.
 """
 function _check_Ns(
-    state::BaseInt{T,Ti,2},
+    state::BaseInt{<:Any,<:Any,2},
     p::@NamedTuple{N0::TN, N1::TN, N::TN},
-) where {T,Ti,TN<:Integer}
+) where {TN<:Integer}
     return count_ones(state.value) == p.N1
 end
 
 """
     apply_Ns(
-        p::NamedTuple{names,NT},
+        p::NamedTuple{<:Any,<:Tuple{Vararg{Integer}}},
         state::SymBasis.DigitBase.BaseInt
-    ) where {names,NT<:Tuple{Vararg{Integer}}}
+    )
 
 Apply the symmetry operation defined by the digit counts in `p` to the given state. Since
 this is a symmetry where the state remains unchanged, the function simply returns the input
@@ -467,7 +449,8 @@ state.
 `apply_Nₛ` is a Unicode alias of this function, kept for backward compatibility.
 
 # Arguments
-- `p::NamedTuple{names,NT}`: A named tuple containing the digit counts.
+- `p::NamedTuple{<:Any,<:Tuple{Vararg{Integer}}}`: A named tuple containing the digit
+    counts.
 - `state::`[`SymBasis.DigitBase.BaseInt`](@ref): The state to which the symmetry
     operation will be applied.
 
@@ -475,17 +458,17 @@ state.
 - [`SymBasis.DigitBase.BaseInt`](@ref): The unchanged state.
 """
 function apply_Ns(
-    p::NamedTuple{names,NT},
+    p::NamedTuple{<:Any,<:Tuple{Vararg{Integer}}},
     state::BaseInt,
-) where {names,NT<:Tuple{Vararg{Integer}}}
+)
     return state
 end
 
 # Collapsed digit-count cycles (see `WeightedCounts`) act trivially too.
 function apply_Ns(
-    p::NamedTuple{names,<:Tuple{WeightedCounts,Integer}},
+    p::NamedTuple{<:Any,<:Tuple{WeightedCounts,Integer}},
     state::BaseInt,
-) where {names}
+)
     return state
 end
 
@@ -495,41 +478,41 @@ const apply_Nₛ = apply_Ns
 
 """
     check_flip(
-        p::NamedTuple{names,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}},
-        state::SymBasis.DigitBase.BaseInt{T,Ti,B},
+        p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}},
+        state::SymBasis.DigitBase.BaseInt{<:Any,Ti},
         prev_bool::Bool
-    ) where {names,T,Ti,B}
+    ) where {Ti}
 
 Check if the given state (for base `B > 2`) has the specified digit counts as defined in the
 named tuple `p`. The function checks if the flipped state has the specified digit counts.
 The result is combined with `prev_bool`.
 
 # Arguments
-- `p::NamedTuple{names,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}}`: A named tuple
+- `p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}}`: A named tuple
     containing `is_flipped`, `sites`, and digit count fields `N0`, `N1`, ..., `N(B-1)`, `N`.
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The state to be checked.
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{<:Any,Ti}`: The state to be checked.
 - `prev_bool::Bool`: The previous boolean value to be combined with the check result.
 
 # Returns
 - `Bool`: The combined result of the previous boolean and the digit count check.
 """
 function check_flip(
-    p::NamedTuple{names,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}},
-    state::BaseInt{T,Ti,B},
+    p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}},
+    state::BaseInt{<:Any,Ti},
     prev_bool::Bool,
-) where {names,T,Ti,B}
+) where {Ti}
     return prev_bool && _check_Ns(state, p)
 end
 
 """
     check_flip(
         p::NamedTuple{
-            names,<:Tuple{Bool,<:AbstractVector{<:Integer},
+            <:Any,<:Tuple{Bool,<:AbstractVector{<:Integer},
             SymBasis.SymGroups.WeightedCounts,Integer}
         },
         state::SymBasis.DigitBase.BaseInt,
         prev_bool::Bool
-    ) where {names}
+    )
 
 Collapsed form of [`check_flip`](@ref) for sectors whose admissible digit-count signatures
 have been folded into a single [`SymBasis.SymGroups.WeightedCounts`](@ref) (see
@@ -537,11 +520,11 @@ have been folded into a single [`SymBasis.SymGroups.WeightedCounts`](@ref) (see
 """
 function check_flip(
     p::NamedTuple{
-        names,<:Tuple{Bool,<:AbstractVector{<:Integer},WeightedCounts,Integer}
+        <:Any,<:Tuple{Bool,<:AbstractVector{<:Integer},WeightedCounts,Integer}
     },
     state::BaseInt,
     prev_bool::Bool,
-) where {names}
+)
     return prev_bool && _check_wc(state, p.wc, p.N)
 end
 
@@ -551,28 +534,27 @@ _enumerates_by_digit_count(::typeof(check_flip)) = true
 
 """
     apply_flip(
-        p::NamedTuple{is_flipped::Bool, sites::T_site, N0::TN, N1::TN, N::TN},
-        state::SymBasis.DigitBase.BaseInt{T,Ti,2}
-    ) where {T,Ti,TN<:Integer,T_site<:AbstractVector{Ti}}
+        p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}},
+        state::SymBasis.DigitBase.BaseInt{<:Any,Ti}
+    ) where {Ti}
 
-Apply the flip operation defined by `p` to the given binary state if `p.is_flipped` is
+Apply the flip operation defined by `p` to the given state if `p.is_flipped` is
 `true`. If the state is flipped, the function returns the flipped state; otherwise, it
 returns the original state.
 
 # Arguments
-- `p::@NamedTuple{is_flipped::Bool, sites::T_site, N0::TN, N1::TN, N::TN}`: A named tuple
-    containing the flip flag, sites to be flipped, and the expected counts of 0s and 1s.
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,2}`: The binary state to which the
-    flip operation will be applied.
+- `p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}}`: A named tuple
+    containing the flip flag, sites to be flipped, and the expected digit counts.
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{<:Any,Ti}`: The state to which the flip
+    operation will be applied.
 
 # Returns
-- [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,2}`: The state after applying the flip
-    operation.
+- [`SymBasis.DigitBase.BaseInt`](@ref): The state after applying the flip operation.
 """
 function apply_flip(
-    p::NamedTuple{names,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}},
-    state::BaseInt{T,Ti,B},
-) where {names,T,Ti,B}
+    p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}},
+    state::BaseInt{<:Any,Ti},
+) where {Ti}
     if p.is_flipped
         return flip(state, p.sites)
     else
@@ -583,10 +565,10 @@ end
 # Same flip, for the collapsed cycles carrying a `WeightedCounts` instead of one signature.
 function apply_flip(
     p::NamedTuple{
-        names,<:Tuple{Bool,<:AbstractVector{<:Integer},WeightedCounts,Integer}
+        <:Any,<:Tuple{Bool,<:AbstractVector{<:Integer},WeightedCounts,Integer}
     },
     state::BaseInt,
-) where {names}
+)
     return p.is_flipped ? flip(state, p.sites) : state
 end
 # END -- check and apply functions for predefined symmetries
@@ -606,7 +588,7 @@ to be edited elsewhere.
 _enumerates_by_digit_count(::Function) = false
 
 """
-    _candidate_states(check, cycles, ::Type{BaseInt{T,Ti,B}}, N) where {T,Ti,B}
+    _candidate_states(check, cycles, ::Type{TB}, N) where {TB<:BaseInt}
 
 Return a sorted `Vector` of all states that can pass `check` for at least one cycle in
 `cycles`, or `nothing` when the check does not admit direct enumeration (see
@@ -615,9 +597,9 @@ Return a sorted `Vector` of all states that can pass `check` for at least one cy
 therefore never enters the basis, so replacing the full range by this set leaves the
 result unchanged.
 """
-function _candidate_states(check, cycles, ::Type{BaseInt{T,Ti,B}}, N) where {T,Ti,B}
+function _candidate_states(check, cycles, ::Type{TB}, N) where {TB<:BaseInt}
     _enumerates_by_digit_count(check) || return nothing
-    return _sector_states_from_counts(cycles, BaseInt{T,Ti,B}, Int(N))
+    return _sector_states_from_counts(cycles, TB, Int(N))
 end
 
 """
@@ -677,7 +659,7 @@ end
 const _PARALLEL_BLOCK_MIN = 1 << 14
 
 """
-    _block_length(::Val{B}, N::Int, sig) -> Union{Int,Nothing}
+    _block_length(::Val, N::Int, sig) -> Union{Int,Nothing}
 
 How many `N`-digit base-`B` states have digit-count signature `sig`: the multinomial
 `N! / ∏ sigⱼ!`, which for `B == 2` is just `binomial(N, sig[2])`. A signature no state can
@@ -688,7 +670,7 @@ Accumulated in `Int128` and returned as an `Int`, or as `nothing` when the count
 [`_sector_states_from_counts`](@ref) decline the whole enumeration rather than allocate
 against a wrapped length.
 """
-function _block_length(::Val{B}, N::Int, sig) where {B}
+function _block_length(::Val, N::Int, sig)
     total = Int128(1)
     remaining = N
     for c in sig
@@ -704,7 +686,7 @@ end
 # `out[offset]`. Runs are laid out back to back in order, so every offset is known before any
 # work starts and the runs can be filled concurrently with no merging and no locking. Below
 # `_PARALLEL_BLOCK_MIN` the spawns would cost more than the work they distribute.
-function _fill_runs!(fill_run!::F, out::Vector, lengths) where {F}
+function _fill_runs!(fill_run!, out::Vector, lengths)
     offsets = cumsum(lengths) .- lengths .+ 1
     if length(out) < _PARALLEL_BLOCK_MIN || Threads.nthreads() == 1
         for i in eachindex(lengths)
@@ -825,8 +807,8 @@ concatenate in ascending order of that digit, so the runs need no merging. Each 
 own `remaining` scratch, since the fill mutates it as it descends.
 """
 function _fixed_counts_block(
-    ::Type{BaseInt{T,Ti,B}}, N::Int, counts::NTuple{Bc,Int}, n::Int
-) where {T,Ti,B,Bc}
+    ::Type{BaseInt{T,Ti,B}}, N::Int, counts::Tuple{Vararg{Int}}, n::Int
+) where {T,Ti,B}
     out = Vector{BaseInt{T,Ti,B}}(undef, n)
     if N < 1
         @inbounds out[1] = BaseInt{T,Ti,B}(zero(T))
@@ -887,60 +869,55 @@ symmetry groups.
 abstract type AbstractSymSpec end
 
 """
-    Translational{T_k<:Integer,Ti} <: SymBasis.SymGroups.AbstractSymSpec
+    Translational <: SymBasis.SymGroups.AbstractSymSpec
 
 A concrete subtype of [`SymBasis.SymGroups.AbstractSymSpec`](@ref) representing a
-translational symmetry specification. The type parameter `T_k` represents the momentum
-quantum number, while `Ti` represents the type of the permutation indices.
+translational symmetry specification.
 
 # Constructor Arguments
-- `k::T_k`: The momentum quantum number.
-- `perm::AbstractVector{Ti}`: The permutation vector defining the translation.
+- `k::Integer`: The momentum quantum number.
+- `perm::AbstractVector{<:Integer}`: The permutation vector defining the translation.
 
 # Returns
-- `Translational{T_k,Ti}`: An instance of `Translational` representing the specified
+- `Translational`: An instance of `Translational` representing the specified
 translational symmetry.
 """
-struct Translational{T_k<:Integer,Ti} <: AbstractSymSpec
-    k::T_k
-    perm::AbstractVector{Ti}
+struct Translational <: AbstractSymSpec
+    k::Int
+    perm::Vector{Int}
 
-    function Translational(k::T_k, perm::AbstractVector{Ti}) where {T_k,Ti}
+    function Translational(k::Integer, perm::AbstractVector{<:Integer})
         N = length(perm)
         N == length(unique(perm)) || throw(
             ArgumentError("perm must be a permutation (no repeated entries), got $perm")
         )
 
-        Id_vec = 1:N .|> Ti
-        perm != Id_vec || throw(ArgumentError("perm must not be the identity permutation"))
+        perm != 1:N || throw(ArgumentError("perm must not be the identity permutation"))
 
-        return new{T_k,Ti}(k, perm)
+        return new(k, perm)
     end
 end
 
 """
     sym(
-        ss::SymBasis.SymGroups.Translational{T_k,Ti},
-        dofo::SymBasis.DoFObjects.DoFObject{B,T_s,T,Ti}
-    ) where {B,T_s,T,Ti,T_k}
+        ss::SymBasis.SymGroups.Translational,
+        dofo::SymBasis.DoFObjects.DoFObject
+    )
 
 Create a translational symmetry group for the given DoF-object `dofo`, and translational
 symmetry specification `ss`.
 
 # Arguments
-- `ss::`[`SymBasis.SymGroups.Translational`](@ref)`{T_k,Ti}`: The translational symmetry
+- `ss::`[`SymBasis.SymGroups.Translational`](@ref): The translational symmetry
     specification.
-- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_s,T,Ti}`: The DoF-object.
+- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref): The DoF-object.
 
 # Returns
 - [`SymBasis.SymGroups.SymGroup`](@ref): The translational symmetry group.
 """
-function sym(
-    ss::Translational{T_k,Ti},
-    dofo::DoFObject{B,T_s,T,Ti},
-) where {B,T_s,T,Ti,T_k}
+function sym(ss::Translational, dofo::DoFObject)
     N = length(ss.perm)
-    Id_vec = 1:N .|> Ti
+    Id_vec = 1:N
 
     R = 1
     for r in 1:(N-1)
@@ -976,62 +953,57 @@ function sym(
 end
 
 """
-    SpatialReflection{T_p<:Integer,Ti} <: SymBasis.SymGroups.AbstractSymSpec
+    SpatialReflection <: SymBasis.SymGroups.AbstractSymSpec
 
 A concrete subtype of [`SymBasis.SymGroups.AbstractSymSpec`](@ref) representing a spatial
-reflection symmetry specification. The type parameter `T_p` represents the parity quantum
-number, while `Ti` represents the type of the permutation indices.
+reflection symmetry specification.
 
 # Constructor Arguments
-- `p::T_p`: The parity quantum number (either `-1` or `1`).
-- `perm::AbstractVector{Ti}`: The permutation vector defining the spatial reflection.
+- `p::Integer`: The parity quantum number (either `-1` or `1`).
+- `perm::AbstractVector{<:Integer}`: The permutation vector defining the spatial reflection.
 
 # Returns
-- `SpatialReflection{T_p,Ti}`: An instance of `SpatialReflection` representing the specified
+- `SpatialReflection`: An instance of `SpatialReflection` representing the specified
 spatial reflection symmetry.
 """
-struct SpatialReflection{T_p<:Integer,Ti} <: AbstractSymSpec
-    p::T_p
-    perm::AbstractVector{Ti}
+struct SpatialReflection <: AbstractSymSpec
+    p::Int
+    perm::Vector{Int}
 
-    function SpatialReflection(p::T_p, perm::AbstractVector{Ti}) where {T_p,Ti}
+    function SpatialReflection(p::Integer, perm::AbstractVector{<:Integer})
         N = length(perm)
         N == length(unique(perm)) || throw(
             ArgumentError("perm must be a permutation (no repeated entries), got $perm")
         )
 
-        (p == T_p(-1) || p == T_p(1)) || throw(ArgumentError("p must be -1 or 1, got $p"))
+        (p == -1 || p == 1) || throw(ArgumentError("p must be -1 or 1, got $p"))
 
-        Id_vec = 1:N .|> Ti
-        perm != Id_vec || throw(ArgumentError("perm must not be the identity permutation"))
+        perm != 1:N || throw(ArgumentError("perm must not be the identity permutation"))
 
-        return new{T_p,Ti}(p, perm)
+        return new(p, perm)
     end
 end
 
 """
     sym(
-        ss::SymBasis.SymGroups.SpatialReflection{T_p,Ti},
-        dofo::SymBasis.DoFObjects.DoFObject{B,T_s,T,Ti}
-    ) where {B,T_s,T,Ti,T_p}
+        ss::SymBasis.SymGroups.SpatialReflection,
+        dofo::SymBasis.DoFObjects.DoFObject
+    )
 
 Create a spatial reflection symmetry group for the given DoF-object `dofo`, and spatial
 reflection symmetry specification `ss`.
 
 # Arguments
-- `ss::`[`SymBasis.SymGroups.SpatialReflection`](@ref)`{T_p,Ti}`: The spatial reflection
+- `ss::`[`SymBasis.SymGroups.SpatialReflection`](@ref): The spatial reflection
     symmetry specification.
-- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_s,T,Ti}`: The DoF-object.
+- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref): The DoF-object.
 
 # Returns
 - [`SymBasis.SymGroups.SymGroup`](@ref): The spatial reflection symmetry group.
 """
-function sym(
-    ss::SpatialReflection{T_p,Ti},
-    dofo::DoFObject{B,T_s,T,Ti},
-) where {B,T_s,T,Ti,T_p}
+function sym(ss::SpatialReflection, dofo::DoFObject)
     N = length(ss.perm)
-    Id_vec = 1:N .|> Ti
+    Id_vec = 1:N
 
     R = 1
     for r in 1:(N-1)
@@ -1064,42 +1036,40 @@ function sym(
 end
 
 """
-    Rotational{T_r<:Integer,Ti} <: SymBasis.SymGroups.AbstractSymSpec
+    Rotational <: SymBasis.SymGroups.AbstractSymSpec
 
 A concrete subtype of [`SymBasis.SymGroups.AbstractSymSpec`](@ref) representing the
-specification of rotational symmetry of space. The type parameter `T_r` represents the
-rotation quantum number, while `Ti` represents the type of the permutation indices.
+specification of rotational symmetry of space.
 
 # Constructor Arguments
-- `r::T_r`: The rotation quantum number.
-- `perm::AbstractVector{Ti}`: The permutation vector defining the rotation.
+- `r::Integer`: The rotation quantum number.
+- `perm::AbstractVector{<:Integer}`: The permutation vector defining the rotation.
 
 # Returns
-- `Rotational{T_r,Ti}`: An instance of `Rotational` representing the specified rotational
+- `Rotational`: An instance of `Rotational` representing the specified rotational
     symmetry of space.
 """
-struct Rotational{T_r<:Integer,Ti} <: AbstractSymSpec
-    r::T_r
-    perm::AbstractVector{Ti}
+struct Rotational <: AbstractSymSpec
+    r::Int
+    perm::Vector{Int}
 
-    function Rotational(r::T_r, perm::AbstractVector{Ti}) where {T_r,Ti}
+    function Rotational(r::Integer, perm::AbstractVector{<:Integer})
         N = length(perm)
         N == length(unique(perm)) || throw(
             ArgumentError("perm must be a permutation (no repeated entries), got $perm")
         )
 
-        Id_vec = 1:N .|> Ti
-        perm != Id_vec || throw(ArgumentError("perm must not be the identity permutation"))
+        perm != 1:N || throw(ArgumentError("perm must not be the identity permutation"))
 
-        return new{T_r,Ti}(r, perm)
+        return new(r, perm)
     end
 end
 
 """
     sym(
-        ss::SymBasis.SymGroups.Rotational{T_r,Ti},
-        dofo::SymBasis.DoFObjects.DoFObject{B,T_s,T,Ti}
-    ) where {B,T_s,T,Ti,T_r}
+        ss::SymBasis.SymGroups.Rotational,
+        dofo::SymBasis.DoFObjects.DoFObject
+    )
 
 Create  a group of rotational symmetry of space for the given DoF-object `dofo`, and
 rotational symmetry specification `ss`. The function generates the rotational symmetry group
@@ -1107,19 +1077,16 @@ by applying the permutation defined in `ss` repeatedly until it returns to the i
 constructs the rotational symmetry group using the `check_perm` and `apply_perm` functions.
 
 # Arguments
-- `ss::`[`SymBasis.SymGroups.Rotational`](@ref)`{T_r,Ti}`: The specification of rotational
+- `ss::`[`SymBasis.SymGroups.Rotational`](@ref): The specification of rotational
     symmetry of space.
-- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_s,T,Ti}`: The DoF-object.
+- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref): The DoF-object.
 
 # Returns
 - [`SymBasis.SymGroups.SymGroup`](@ref): The group of rotational symmetry of space.
 """
-function sym(
-    ss::Rotational{T_r,Ti},
-    dofo::DoFObject{B,T_s,T,Ti},
-) where {B,T_s,T,Ti,T_r}
+function sym(ss::Rotational, dofo::DoFObject)
     N = length(ss.perm)
-    Id_vec = 1:N .|> Ti
+    Id_vec = 1:N
 
     R = 1
 
@@ -1149,7 +1116,7 @@ end
 
 @deprecate sym(
     s::Symbol,
-    dofo::DoFObject{B,T_s,T,Ti},
+    dofo::DoFObject,
     args...; kwargs...,
-) where {B,T_s,T,Ti} sym(getfield(SymGroups, s)(args...), dofo; kwargs...)
+) sym(getfield(SymGroups, s)(args...), dofo; kwargs...)
 # END -- predefined symmetry group wrappers for end users

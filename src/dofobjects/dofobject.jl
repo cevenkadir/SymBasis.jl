@@ -56,27 +56,27 @@ function Base.hash(dofo::DoFObject, h::UInt)
 end
 
 """
-    bint(dofo::SymBasis.DoFObjects.DoFObject{B,T_ldof,T,Ti}) where {B,T_ldof,T,Ti}
+    bint(dofo::SymBasis.DoFObjects.DoFObject{B,<:Any,T,Ti}) where {B,T,Ti}
 
 Returns [`SymBasis.DigitBase.BaseInt`](@ref) corresponding to the object.
 
 # Arguments
-- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_ldof,T,Ti}`: The object for which to
+- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,<:Any,T,Ti}`: The object for which to
 create the base integer.
 
 # Returns
 - [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The base integer type corresponding
     to the object.
 """
-function bint(dofo::DoFObject{B,T_ldof,T,Ti}) where {B,T_ldof,T,Ti}
+function bint(dofo::DoFObject{B,<:Any,T,Ti}) where {B,T,Ti}
     return BaseInt{T,Ti,B}
 end
 
-function Base.length(dofo::DoFObject{B,T_ldof,T,Ti}) where {B,T_ldof,T,Ti}
+function Base.length(dofo::DoFObject{B}) where {B}
     return B
 end
 
-function Base.summary(io::IO, dofo::DoFObject{B,T_ldof,T,Ti}) where {B,T_ldof,T,Ti}
+function Base.summary(io::IO, dofo::DoFObject{B}) where {B}
     print(io, "DoFObject(", dofo.type, ", B=", B, ")")
 end
 
@@ -91,8 +91,8 @@ function Base.show(io::IO, dofo::DoFObject)
 end
 
 function Base.show(
-    io::IO, ::MIME"text/plain", dofo::DoFObject{B,T_ldof,T,Ti}
-) where {B,T_ldof,T,Ti}
+    io::IO, ::MIME"text/plain", dofo::DoFObject{B,<:Any,T,Ti}
+) where {B,T,Ti}
     print(io, "DoFObject: ", String(dofo.type), " (B=", B, ")\n")
     print(io, "  ldof: ")
     show(io, dofo.ldof)

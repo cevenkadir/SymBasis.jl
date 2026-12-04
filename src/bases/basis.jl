@@ -1,7 +1,7 @@
 
 using SymBasis.DigitBase: BaseInt, BaseIntRange, base_number_to_string, _max_value
 using SymBasis.SymGroups:
-    SymGroup, CombSymGroup, _apply_all, _apply_phase_all,
+    AbstractSymmetryGroup, SymGroup, CombSymGroup, _apply_all, _apply_phase_all,
     _candidate_states, apply_Ns
 using SymBasis.DoFObjects: DoFObject
 
@@ -10,7 +10,7 @@ using SymBasis.DoFObjects: DoFObject
     Basis(
         states::AbstractVector{T},
         norms::AbstractVector{T_n},
-        sg::Union{SymGroup,CombSymGroup,Nothing}=nothing
+        sg::Union{AbstractSymmetryGroup,Nothing}=nothing
     ) where {T,T_n<:Number}
 
 A basis struct consisting of a collection of basis states and their corresponding norms. The
@@ -23,7 +23,7 @@ efficient representation and manipulation of states in different bases.
 - `norms::Vector{T_n}`: A vector of norms corresponding to each basis state, where
     `T_n` is the data type for the norms.
 - `sg::T_sg`: An optional symmetry group associated with the basis
-    (`T_sg <: Union{SymGroup,CombSymGroup,Nothing}`). It can be either a
+    (`T_sg <: Union{AbstractSymmetryGroup,Nothing}`). It can be either a
     [`SymBasis.SymGroups.SymGroup`](@ref) or a [`SymBasis.SymGroups.CombSymGroup`](@ref), or
     `nothing` if no symmetry group is associated.
 - `sorted::Bool`: Whether `states` is in ascending order, determined once at construction.
@@ -39,7 +39,7 @@ efficient representation and manipulation of states in different bases.
 
 # Constructor Arguments
 The constructor takes `states::AbstractVector{T}`, `norms::AbstractVector{T_n}` and
-optionally `sg::Union{SymGroup,CombSymGroup,Nothing}`, each stored in the field of the same
+optionally `sg::Union{AbstractSymmetryGroup,Nothing}`, each stored in the field of the same
 name (see Fields); `states` and `norms` are converted to `Vector`s. `sorted` is computed by
 the constructor.
 
@@ -56,7 +56,7 @@ A `Basis` can be unpacked into its fields, `states, norms = b` or `states, norms
 `for x in b`, `collect(b)` and `length(b)` throw a `MethodError`. Use `length(b.states)` for
 the number of states.
 """
-struct Basis{T,T_n<:Number,T_sg<:Union{SymGroup,CombSymGroup,Nothing}}
+struct Basis{T,T_n<:Number,T_sg<:Union{AbstractSymmetryGroup,Nothing}}
     states::Vector{T}
     norms::Vector{T_n}
     sg::T_sg
@@ -64,7 +64,7 @@ struct Basis{T,T_n<:Number,T_sg<:Union{SymGroup,CombSymGroup,Nothing}}
     function Basis(
         states::AbstractVector{T},
         norms::AbstractVector{T_n},
-        sg::Union{SymGroup,CombSymGroup,Nothing}=nothing,
+        sg::Union{AbstractSymmetryGroup,Nothing}=nothing,
     ) where {T,T_n<:Number}
         length(states) == length(norms) ||
             throw(
@@ -554,7 +554,7 @@ end
 function _basis_impl(
     all_bints::Union{BaseIntRange{T,Ti,B},AbstractVector{BaseInt{T,Ti,B}}},
     n_cycles::Int,
-    sg::Union{SymGroup,CombSymGroup},
+    sg::AbstractSymmetryGroup,
     F₀::Complex{T_n},
     eps_norm_type::T_n,
     get_temp_state,

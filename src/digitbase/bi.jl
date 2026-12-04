@@ -113,7 +113,7 @@ function Base.iterate(b::BaseInt)
     return (b, nothing)
 end
 
-function Base.iterate(::BaseInt, state)
+function Base.iterate(::BaseInt, _)
     return nothing
 end
 

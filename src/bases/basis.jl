@@ -97,7 +97,7 @@ end
 # and allocation-free without making `Basis` a (misleading) 3-element collection:
 # `for x in b`, `collect(b)` and `length(b)` are deliberately undefined; use `b.states`,
 # `b.norms`, `b.sg`.
-@inline function Base.indexed_iterate(b::Basis, i::Int, state::Int=1)
+@inline function Base.indexed_iterate(b::Basis, i::Int, _=1)
     if i == 1
         return (b.states, 2)
     elseif i == 2
@@ -234,7 +234,7 @@ Generates the full basis for a DoF-object without symmetry considerations.
 - [`SymBasis.Bases.Basis`](@ref): The generated basis.
 """
 function basis(
-    dofo::DoFObject{B,<:Any,T,Ti},
+    ::DoFObject{B,<:Any,T,Ti},
     N::Integer;
     norm_type::Type=Float64,
     is_sorted::Bool=false,
@@ -559,7 +559,6 @@ function _basis_impl(
     eps_norm_type::T_n,
     get_temp_state,
     get_phase,
-    is_sorted::Bool,
 ) where {T,Ti,B,T_n<:Real}
     results = _scan_chunks(all_bints, n_cycles) do chunk
         local_norms = T_n[]
@@ -648,7 +647,7 @@ Generates the symmetry-resolved basis for a DoF-object under the action of a sym
 - [`SymBasis.Bases.Basis`](@ref): The generated symmetry-resolved basis.
 """
 function basis(
-    dofo::DoFObject{B,T_s,T,Ti},
+    ::DoFObject{B,T_s,T,Ti},
     N::Integer,
     sg::SymGroup{B,T_s,T,Ti};
     norm_type::Type=Float64,
@@ -673,7 +672,7 @@ function basis(
         return _basis_impl(
             all_bints, length(sg.cycles), sg, F₀, eps_norm_type,
             (idx, state₀) -> (true, sg.apply(sg.cycles[idx], state₀)),
-            get_phase, is_sorted,
+            get_phase,
         )
     end
 
@@ -691,7 +690,6 @@ function basis(
         eps_norm_type,
         get_temp_state,
         get_phase,
-        is_sorted,
     )
 end
 
@@ -724,7 +722,7 @@ Generates the symmetry-resolved basis for a DoF-object under the action of a com
 - [`SymBasis.Bases.Basis`](@ref): The generated symmetry-resolved basis.
 """
 function basis(
-    dofo::DoFObject{B,T_s,T,Ti},
+    ::DoFObject{B,T_s,T,Ti},
     N::Integer,
     csg::CombSymGroup{B,T_s,T,Ti};
     norm_type::Type=Float64,

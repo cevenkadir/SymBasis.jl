@@ -378,7 +378,7 @@ Compute a default relative tolerance based on the types of `x` and `y` and the p
     Otherwise, returns the maximum of the default relative tolerances for the real parts of types `T` and `S`.
 """
 function rtoldefault(
-    x::Union{T,Type{T}}, y::Union{S,Type{S}}, atol::Real
+    ::Union{T,Type{T}}, ::Union{S,Type{S}}, atol::Real
 ) where {T<:Number,S<:Number}
     rtol = max(rtoldefault(real(T)), rtoldefault(real(S)))
     return atol > 0 ? zero(rtol) : rtol

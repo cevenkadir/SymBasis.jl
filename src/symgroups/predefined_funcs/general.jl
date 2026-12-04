@@ -25,7 +25,7 @@ digit power table `pows`) used by [`apply_perm`](@ref) and
 # Returns
 - `Bool`: The combined result of the previous boolean and the check (always `prev_bool`).
 """
-function check_perm(p::NamedTuple, state::BaseInt, prev_bool::Bool)
+function check_perm(::NamedTuple, ::BaseInt, prev_bool::Bool)
     return prev_bool
 end
 
@@ -168,7 +168,7 @@ nontrivial phase factors.
 # Returns
 - `true`: A constant phase factor of `1`.
 """
-function phase_unity(p, state)
+function phase_unity(::Any, ::Any)
     return true
 end
 
@@ -452,18 +452,12 @@ state.
 # Returns
 - [`SymBasis.DigitBase.BaseInt`](@ref): The unchanged state.
 """
-function apply_Ns(
-    p::NamedTuple{<:Any,<:Tuple{Vararg{Integer}}},
-    state::BaseInt,
-)
+function apply_Ns(::NamedTuple{<:Any,<:Tuple{Vararg{Integer}}}, state::BaseInt)
     return state
 end
 
 # Collapsed digit-count cycles (see `WeightedCounts`) act trivially too.
-function apply_Ns(
-    p::NamedTuple{<:Any,<:Tuple{WeightedCounts,Integer}},
-    state::BaseInt,
-)
+function apply_Ns(::NamedTuple{<:Any,<:Tuple{WeightedCounts,Integer}}, state::BaseInt)
     return state
 end
 

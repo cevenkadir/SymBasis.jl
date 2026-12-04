@@ -102,8 +102,8 @@ I_vec = Int64[]
 J_vec = Int64[]
 V_vec = Float64[]
 
-hilbert_dim = length(ba.states)
-for (n, sₙ) in enumerate(ba.states)
+hilbert_dim = length(basis_states(ba))
+for (n, sₙ) in enumerate(basis_states(ba))
     Nₙ = ba.norms[n]
 
     for xᵢ in 1:N

@@ -4,8 +4,9 @@ using SymBasis.SymGroups:
     SymGroup, CombSymGroup, _apply_all, _apply_phase_all,
     _candidate_states, apply_Ns
 using SymBasis.DoFObjects: DoFObject
+using OrderedCollections: OrderedDict
 
-# The parameters `T` and `T_n` are user-facing. `T_states`, `T_norms` and `T_sg` are
+# The parameters `T` and `T_n` are user-facing. `T_norms` and `T_sg` are
 # storage-only: they keep the field types concrete and are inferred by the constructor.
 """
     Basis{T,T_n<:Number}
@@ -20,54 +21,51 @@ basis states are represented using [`SymBasis.DigitBase.BaseInt`](@ref), which a
 efficient representation and manipulation of states in different bases.
 
 # Fields
-- `states::T_states`: A vector of basis states, where `T` is the type of the basis
-    states (`T_states <: AbstractVector{T}`).
+- `index_map::OrderedDict{T,Int}`: The basis states, in basis order, each mapped to its
+    position, where `T` is the type of the basis states. [`state_index`](@ref) looks
+    states up here.
 - `norms::T_norms`: A vector of norms corresponding to each basis state, where
     `T_n` is the data type for the norms (`T_norms <: AbstractVector{T_n}`).
 - `sg::T_sg`: An optional symmetry group associated with the basis
     (`T_sg <: Union{SymGroup,CombSymGroup,Nothing}`). It can be either a
     [`SymBasis.SymGroups.SymGroup`](@ref) or a [`SymBasis.SymGroups.CombSymGroup`](@ref), or
     `nothing` if no symmetry group is associated.
-- `sorted::Bool`: Whether `states` is in ascending order, determined once at construction.
-    Bases built by [`basis`](@ref) always are; [`state_index`](@ref) uses this to pick a
-    binary search over a linear scan.
+
+The states themselves are read with [`basis_states`](@ref). The former `states` field is
+still readable as `b.states`, but this is deprecated.
 
 # Type parameters
 - `T`: The element type of `states`.
 - `T_n<:Number`: The element type of `norms`.
-- `T_states`, `T_norms`, `T_sg`: The concrete types of the `states`, `norms` and `sg`
-    fields. They exist only to keep the field types concrete, so that field access is
+- `T_norms`, `T_sg`: The concrete types of the `norms` and `sg` fields. They exist only to keep the field types concrete, so that field access is
     inferable and code using a `Basis` is specialized. They are inferred by the constructor
     and are not meant to be chosen by users.
 
 # Constructor Arguments
 The constructor takes `states::AbstractVector{T}`, `norms::AbstractVector{T_n}` and
-optionally `sg::Union{SymGroup,CombSymGroup,Nothing}`, each stored in the field of the same
-name (see Fields). `sorted` is computed by the constructor.
+optionally `sg::Union{SymGroup,CombSymGroup,Nothing}`. `norms` and `sg` are stored in the
+field of the same name; `states` is copied into `index_map`.
 
 # Returns
 - [`SymBasis.Bases.Basis`](@ref)`{T,T_n}`: A new [`SymBasis.Bases.Basis`](@ref) instance
     containing the provided states, norms and optional symmetry group.
 
-The constructor checks that the length of states matches the length of norms to ensure
-consistency.
+The constructor checks that the length of states matches the length of norms and that no
+state occurs twice, and throws an `ArgumentError` otherwise.
 
 # Destructuring
-A `Basis` can be unpacked into its fields, `states, norms = b` or `states, norms, sg = b`
-(in field order). `Basis` is not a collection: it is not iterable and has no `length`, so
-`for x in b`, `collect(b)` and `length(b)` throw a `MethodError`. Use `length(b.states)` for
-the number of states.
+A `Basis` can be unpacked as `states, norms = b` or `states, norms, sg = b`. `Basis` is not a collection: it is not iterable and has no `length`, so
+`for x in b`, `collect(b)` and `length(b)` throw a `MethodError`. Use
+`length(basis_states(b))` for the number of states.
 """
 struct Basis{
     T,T_n<:Number,
-    T_states<:AbstractVector{T},
     T_norms<:AbstractVector{T_n},
     T_sg<:Union{SymGroup,CombSymGroup,Nothing},
 }
-    states::T_states
+    index_map::OrderedDict{T,Int}
     norms::T_norms
     sg::T_sg
-    sorted::Bool
     function Basis(
         states::AbstractVector{T},
         norms::AbstractVector{T_n},
@@ -79,36 +77,68 @@ struct Basis{
                     "Length of states and norms must be equal, got $(length(states)) and $(length(norms))"
                 ),
             )
-        return new{T,T_n,typeof(states),typeof(norms),typeof(sg)}(
-            states, norms, sg, issorted(states)
-        )
+        index_map = OrderedDict{T,Int}()
+        sizehint!(index_map, length(states))
+        for (i, state) in enumerate(states)
+            index_map[state] = i
+        end
+        length(index_map) == length(states) ||
+            throw(ArgumentError("states must not contain a state more than once"))
+        return new{T,T_n,typeof(norms),typeof(sg)}(index_map, norms, sg)
     end
 end
 
+"""
+    basis_states(b::SymBasis.Bases.Basis{T}) where {T}
+
+Return the basis states of `b` in basis order, so that `basis_states(b)[n]` is the state at
+position `n` and `b.norms[n]` its norm.
+
+The returned vector is the storage of the basis, not a copy, and must not be mutated.
+
+# Arguments
+- `b::`[`SymBasis.Bases.Basis`](@ref)`{T}`: The basis to read the states from.
+
+# Returns
+- `Vector{T}`: The basis states in basis order.
+"""
+@inline basis_states(b::Basis) = getfield(b, :index_map).keys
+
+# this ensures backwards compatibility with direct indexing of `Basis.states`
+@inline function Base.getproperty(b::Basis, name::Symbol)
+    if name === :states
+        Base.depwarn(
+            "`b.states` is deprecated, use `basis_states(b)` instead.", :getproperty
+        )
+        return basis_states(b)
+    end
+    return getfield(b, name)
+end
+
 function Base.isequal(b1::Basis{T,T_n}, b2::Basis{T,T_n}) where {T,T_n}
-    return isequal(b1.states, b2.states) && isequal(b1.norms, b2.norms) &&
+    return isequal(basis_states(b1), basis_states(b2)) && isequal(b1.norms, b2.norms) &&
            isequal(b1.sg, b2.sg)
 end
 
 function Base.:(==)(b1::Basis{T,T_n}, b2::Basis{T,T_n}) where {T,T_n}
-    return b1.states == b2.states && b1.norms == b2.norms && b1.sg == b2.sg
+    return basis_states(b1) == basis_states(b2) && b1.norms == b2.norms && b1.sg == b2.sg
 end
 
 # Type-identifying salt for `hash(::Basis)`.
 const _BASIS_HASH_SEED = 0x6f1d3a5c9b27e841 % UInt
 
 function Base.hash(b::Basis, h::UInt)
-    return hash(b.states, hash(b.norms, hash(b.sg, h + _BASIS_HASH_SEED)))
+    return hash(basis_states(b), hash(b.norms, hash(b.sg, h + _BASIS_HASH_SEED)))
 end
 
 # Destructuring (`states, norms = b`, `states, norms, sg = b`) lowers to
 # `Base.indexed_iterate`, not `iterate`. Defining it directly keeps destructuring type-stable
 # and allocation-free without making `Basis` a (misleading) 3-element collection:
-# `for x in b`, `collect(b)` and `length(b)` are deliberately undefined; use `b.states`,
-# `b.norms`, `b.sg`.
+# `for x in b`, `collect(b)` and `length(b)` are deliberately undefined; use
+# `basis_states(b)`, `b.norms`, `b.sg`.
 @inline function Base.indexed_iterate(b::Basis, i::Int, state::Int=1)
     if i == 1
-        return (b.states, 2)
+        return (basis_states(b), 2)
     elseif i == 2
         return (b.norms, 3)
     elseif i == 3
@@ -121,29 +151,21 @@ end
 """
     state_index(b::SymBasis.Bases.Basis{T}, state::T) where {T}
 
-Return the index of `state` in `b.states`, or `nothing` if it is not a basis state.
+Return the index of `state` in [`basis_states`](@ref)`(b)`, or `nothing` if it is not a basis
+state.
 
-Bases produced by [`basis`](@ref) are sorted, in which case the lookup is a binary search
-(`O(log n)`); otherwise it falls back to a linear scan. This is the efficient way to map a
-representative state back to its basis index when assembling operators — it avoids both
-the `O(n)` cost of `findfirst`/`∈` on `b.states` and the memory of a separate index
-`Dict`.
+The lookup is a hash lookup in `b.index_map` (`O(1)`), whatever the order of the states. This
+is the efficient way to map a representative state back to its basis index when assembling
+operators.
 
 # Arguments
 - `b::`[`SymBasis.Bases.Basis`](@ref)`{T}`: The basis to look the state up in.
 - `state::T`: The state to look up.
 
 # Returns
-- `Union{Int,Nothing}`: The index of `state` in `b.states`, or `nothing` if absent.
+- `Union{Int,Nothing}`: The index of `state` in `basis_states(b)`, or `nothing` if absent.
 """
-function state_index(b::Basis{T}, state::T) where {T}
-    if b.sorted
-        i = searchsortedfirst(b.states, state)
-        (i <= length(b.states) && b.states[i] == state) && return i
-        return nothing
-    end
-    return findfirst(isequal(state), b.states)
-end
+state_index(b::Basis{T}, state::T) where {T} = get(b.index_map, state, nothing)
 
 """
     Base.in(state::T, b::SymBasis.Bases.Basis{T}) where {T}
@@ -161,17 +183,17 @@ Check whether `state` is one of the basis states of `b`, using the same fast loo
 Base.in(state::T, b::Basis{T}) where {T} = state_index(b, state) !== nothing
 
 function Base.summary(io::IO, b::Basis{T,T_n}) where {T,T_n}
-    print(io, "Basis{$T,$T_n} with ", length(b.states), " states")
+    print(io, "Basis{$T,$T_n} with ", length(basis_states(b)), " states")
 end
 
 function Base.show(io::IO, b::Basis{T,T_n}) where {T,T_n}
     compact = get(io, :compact, false)
     print(io, "Basis{$T,$T_n}(")
     if compact
-        print(io, "states=", length(b.states), ", norms=", length(b.norms))
+        print(io, "states=", length(basis_states(b)), ", norms=", length(b.norms))
     else
         print(io, "\n\tstates = ")
-        show(io, b.states)
+        show(io, basis_states(b))
         print(io, ",\n\tnorms  = ")
         show(io, b.norms)
         print(io, "\n")
@@ -183,14 +205,14 @@ end
 function Base.show(
     io::IO, ::MIME"text/plain", b::Basis{T,Tn}
 ) where {T,Tn}
-    n = length(b.states)
+    n = length(basis_states(b))
     println(io, "Basis{$T,$Tn} with $n state$(n == 1 ? "" : "s")")
 
     # shorter indent (2 spaces)
     ind = "  "
     ind2 = "    "
 
-    println(io, ind, "states: ", typeof(b.states))
+    println(io, ind, "states: ", typeof(basis_states(b)))
     println(io, ind, "norms : ", typeof(b.norms))
     println(io, ind, "symmetry group: ", typeof(b.sg))
 
@@ -199,7 +221,7 @@ function Base.show(
     m = min(n, get(io, :limit, true) ? 10 : n)
     println(io, ind, "first $(m) state$(m == 1 ? "" : "s")/norm$(m == 1 ? "" : "s"):")
 
-    st_strs = [sprint(show, b.states[i]) for i in 1:m]
+    st_strs = [sprint(show, basis_states(b)[i]) for i in 1:m]
     wmax = maximum(textwidth.(st_strs))
     gap = 2
 
@@ -803,7 +825,7 @@ function is_commutative(b::Basis, csg::CombSymGroup)
     # Distinct elements per dimension: the flattened cycle product repeats each
     # (element i, element j) pair many times, and only the pair matters here.
     dim_elems = _dim_elements(csg.cycles)
-    state_indices = eachindex(b.states)
+    state_indices = eachindex(basis_states(b))
     # Each state is checked against the whole cycle product, so `n * n_pairs` badly
     # underestimates the work here: no size-based serial cut-off, only the single thread one.
     results = _scan_chunks(
@@ -815,7 +837,7 @@ function is_commutative(b::Basis, csg::CombSymGroup)
             # vectors once per dimension pair instead of on every inner iteration
             # (indexing a heterogeneous tuple with a runtime index is type-unstable).
             ok = _commutes_pair(
-                b.states, chunk, csg,
+                basis_states(b), chunk, csg,
                 csg.apply[i], csg.phase[i], dim_elems[i],
                 csg.apply[j], csg.phase[j], dim_elems[j],
             )

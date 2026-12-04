@@ -52,9 +52,9 @@ This will generate a basis that consists of the basis states with total magnetiz
 
 ## Looking up states
 
-A [`Basis`](@ref SymBasis.Bases.Basis) holds its states in `b.states` and their normalization constants in `b.norms`, with matching indices: `b.norms[n]` belongs to `b.states[n]`. Given a state, [`state_index`](@ref SymBasis.Bases.state_index) returns its position in the basis, or `nothing` if the state is not part of it:
+A [`Basis`](@ref SymBasis.Bases.Basis) gives its states through [`basis_states`](@ref SymBasis.Bases.basis_states)`(b)` and their normalization constants through `b.norms`, with matching indices: `b.norms[n]` belongs to `basis_states(b)[n]`. Given a state, [`state_index`](@ref SymBasis.Bases.state_index) returns its position in the basis, or `nothing` if the state is not part of it:
 ```@example basis_construction
-s = b_with_both_syms.states[2]
+s = basis_states(b_with_both_syms)[2]
 
 state_index(b_with_both_syms, s)
 ```
@@ -67,11 +67,11 @@ Membership alone is available as `s ∈ b`:
 s ∈ b_with_both_syms, bi"1111"2 ∈ b_with_both_syms
 ```
 
-`basis` enumerates the states in ascending order, which the `sorted` field records:
+`basis` enumerates the states in ascending order. Independently of that order, every `Basis` keeps its states in an ordered hash map from state to position, the `index_map` field, built once at construction (`basis_states(b)` is its key vector):
 ```@example basis_construction
-b_with_both_syms.sorted
+b_with_both_syms.index_map[s]
 ```
-Both lookups then use a binary search and cost $\mathcal{O}(\log n)$, so there is no need to build a separate index map for mapping operator-generated states back onto the basis (see [Operator construction](@ref "Operator construction")). If you construct a `Basis` yourself from an unsorted state vector, `sorted` is `false` and both fall back to a linear scan.
+Both lookups use it and cost $\mathcal{O}(1)$, so there is no need to build a separate index map for mapping operator-generated states back onto the basis (see [Operator construction](@ref "Operator construction")). This also holds if you construct a `Basis` yourself from an unsorted state vector; a state vector that contains a state twice is rejected.
 
 !!! warning
     If you are unsure about whether these symmetries commute with each other in the constructed basis, you can simply pass the basis to the [`is_commutative`](@ref SymBasis.Bases.is_commutative) function from the [`SymBasis.Bases`](@ref bases-api) submodule to check if the symmetries commute:

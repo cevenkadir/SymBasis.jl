@@ -51,7 +51,7 @@ function run()
         n_particles = N # average filling of 1 boson/site (out of max 2/site)
         dofo, csg = symbasis_group(N, config, n_particles)
         (ba, sym_mean, sym_std) = benchmark_stats(() -> SymBasis.basis(dofo, N, csg))
-        dim_sym = length(ba.states)
+        dim_sym = length(basis_states(ba))
 
         (block, xdiag_mean, xdiag_std) = benchmark_stats(() -> xdiag_block(N, config, n_particles))
         dim_xdiag = dim(block)
@@ -77,7 +77,7 @@ function run()
     )
 
     N = last_N
-    S = eltype(last_ba.states)
+    S = eltype(basis_states(last_ba))
     nsamples = 10_000
     samples = [S(rand(0:(D^N - 1))) for _ in 1:nsamples]
     csg = last_ba.sg

@@ -21,10 +21,10 @@ using LinearAlgebra, SparseArrays
 dofo = dof_object(SpinlessFermion())
 
 function build_hamiltonian(N, ba; t=1.0, V=0.0)
-    hilbert_dim = length(ba.states)
+    hilbert_dim = length(basis_states(ba))
     I_vec, J_vec, V_vec = Int[], Int[], ComplexF64[]
 
-    for (n, sₙ) in enumerate(ba.states)
+    for (n, sₙ) in enumerate(basis_states(ba))
         Nₙ = ba.norms[n]
 
         diagV = sum(V * read(sₙ, x) * read(sₙ, mod1(x + 1, N)) for x in 1:N)
@@ -68,7 +68,7 @@ function half_filled_sector(N, K)
 end
 
 ba = half_filled_sector(8, 0)
-length(ba.states)
+length(basis_states(ba))
 ```
 
 Or more compactly, we can use [OperatorAlgebra.jl](https://github.com/h-mnzlr/OperatorAlgebra.jl) to construct the Hamiltonian: `fermion(...)` tags a site as anticommuting, and `sparse(H, ba)` threads the Jordan-Wigner string through automatically (same idea as the [PXP example](@ref "Quantum many-body scars in the PXP chain")). Every operator touching a fermionic site has to go through `fermion(...)`, including the diagonal density operator in the interaction term — `fermion(Op(RAISE, i))` and a bare `Op(OCC_PART, i)` tag site `i` as two different sites internally, even though the physical site is the same:

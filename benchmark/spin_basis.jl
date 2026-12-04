@@ -49,7 +49,7 @@ function run()
     for N in Ns, config in CONFIGS
         dofo, csg = symbasis_group(N, config)
         (ba, sym_mean, sym_std) = benchmark_stats(() -> SymBasis.basis(dofo, N, csg))
-        dim_sym = length(ba.states)
+        dim_sym = length(basis_states(ba))
 
         (block, xdiag_mean, xdiag_std) = benchmark_stats(() -> xdiag_block(N, config))
         dim_xdiag = dim(block)
@@ -78,7 +78,7 @@ function run()
     # API, see benchmark plan notes). The whole batch call is benchmarked, then mean/std are
     # rescaled to a per-call basis (valid since dividing by a constant scales both linearly).
     N = last_N
-    S = eltype(last_ba.states)
+    S = eltype(basis_states(last_ba))
     nsamples = 10_000
     samples = [S(rand(0:(2^N - 1))) for _ in 1:nsamples]
     csg = last_ba.sg

@@ -1,5 +1,13 @@
 using SymBasis.DoFObjects: DoFObject
 
+"""
+    AbstractSymmetryGroup
+
+An abstract type for symmetry groups acting on a DoF-object. Its concrete subtypes are
+[`SymBasis.SymGroups.SymGroup`](@ref) and [`SymBasis.SymGroups.CombSymGroup`](@ref).
+"""
+abstract type AbstractSymmetryGroup end
+
 # The parameters `B`, `T_s`, `T` and `Ti` are user-facing. `T_c`, `F_c`, `F_a`, `F_p` and
 # `T_fs` are storage-only: they keep the field types concrete and are inferred.
 """
@@ -56,7 +64,7 @@ struct SymGroup{
     T_c<:AbstractVector{<:NamedTuple},
     F_c<:Function,F_a<:Function,F_p<:Function,
     T_fs<:AbstractVector{<:Number},
-}
+} <: AbstractSymmetryGroup
     dofo::DoFObject{B,T_s,T,Ti}
     cycles::T_c
     check::F_c
@@ -172,7 +180,7 @@ struct CombSymGroup{
     F_a<:Tuple{Vararg{Function}},
     F_p<:Tuple{Vararg{Function}},
     T_fs<:AbstractArray{<:Number},
-}
+} <: AbstractSymmetryGroup
     dofo::DoFObject{B,T_s,T,Ti}
     cycles::T_c
     check::F_c
@@ -343,11 +351,6 @@ function Base.show(io::IO, g::SymGroup)
     return nothing
 end
 
-function Base.show(io::IO, ::MIME"text/plain", g::SymGroup)
-    show(io, g)
-    return nothing
-end
-
 function Base.summary(g::CombSymGroup{B,T_s,T,Ti}) where {B,T_s,T,Ti}
     "CombSymGroup{$(B),$(T_s),$(T),$(Ti),$(eltype(g.factors))} " *
     "with size of cycles = $(size(g.cycles))"
@@ -380,142 +383,54 @@ function Base.show(io::IO, g::CombSymGroup)
     return nothing
 end
 
-function Base.show(io::IO, ::MIME"text/plain", g::CombSymGroup)
+function Base.show(io::IO, ::MIME"text/plain", g::AbstractSymmetryGroup)
     show(io, g)
     return nothing
 end
 
 # Per-dimension data of a `SymGroup`/`CombSymGroup`, normalized to the tuple-per-dimension
 # shape `∘` composes: a `SymGroup`'s single cycle/check/apply/phase becomes a 1-tuple, so
-# `_compose` below can concatenate either operand identically instead of each `∘` method
-# hand-flattening its own combination of plain values and tuples.
+# `_compose` below can concatenate either operand identically.
 function _normalize(sg::SymGroup)
     (map(c -> (c,), sg.cycles), (sg.check,), (sg.apply,), (sg.phase,), sg.factors)
 end
 _normalize(csg::CombSymGroup) = (csg.cycles, csg.check, csg.apply, csg.phase, csg.factors)
 
-# Shared composition core for all four `∘` methods below: concatenate the normalized
-# per-dimension tuples and take the outer product of cycles and factors.
-function _compose(a::Union{SymGroup,CombSymGroup}, b::Union{SymGroup,CombSymGroup}, dofo, N)
+function _compose(a::AbstractSymmetryGroup, b::AbstractSymmetryGroup)
     cyclesₐ, checkₐ, applyₐ, phaseₐ, factorsₐ = _normalize(a)
     cyclesᵦ, checkᵦ, applyᵦ, phaseᵦ, factorsᵦ = _normalize(b)
     return CombSymGroup(
-        dofo,
+        a.dofo,
         map(x -> (x[1]..., x[2]...), Base.product(cyclesₐ, cyclesᵦ)),
         (checkₐ..., checkᵦ...),
         (applyₐ..., applyᵦ...),
         (phaseₐ..., phaseᵦ...),
         map(x -> *(x...), Base.product(factorsₐ, factorsᵦ)),
-        N,
+        a.N,
     )
 end
 
 """
-    ∘(sg1::SymGroup, sg2::SymGroup)
+    ∘(a::AbstractSymmetryGroup, b::AbstractSymmetryGroup)
 
-Composition of two symmetry groups acting on the same DoF-object. The resulting symmetry
-group combines the cycles, check functions, apply functions, and factors of the input
-symmetry groups.
+Composition of two symmetry groups acting on the same DoF-object. Either operand may be a
+[`SymBasis.SymGroups.SymGroup`](@ref) or a [`SymBasis.SymGroups.CombSymGroup`](@ref). The
+resulting symmetry group combines the cycles, check functions, apply functions, and factors
+of the input symmetry groups.
 
 # Arguments
-- `sg1::`[`SymBasis.SymGroups.SymGroup`](@ref): The first symmetry
-    group.
-- `sg2::`[`SymBasis.SymGroups.SymGroup`](@ref): The second symmetry
-    group.
+- `a::`[`SymBasis.SymGroups.AbstractSymmetryGroup`](@ref): The first symmetry group.
+- `b::`[`SymBasis.SymGroups.AbstractSymmetryGroup`](@ref): The second symmetry group.
 
 # Returns
 - [`SymBasis.SymGroups.CombSymGroup`](@ref): The combined symmetry group.
 """
-function Base.:(∘)(sg1::SymGroup, sg2::SymGroup)
-    sg1.dofo == sg2.dofo || throw(
+function Base.:(∘)(a::AbstractSymmetryGroup, b::AbstractSymmetryGroup)
+    a.dofo == b.dofo || throw(
         ArgumentError("cannot compose symmetry groups acting on different DoF-objects")
     )
-    sg1.N == sg2.N || throw(
-        ArgumentError(
-            "cannot compose symmetry groups with different N: $(sg1.N) vs $(sg2.N)"
-        ),
+    a.N == b.N || throw(
+        ArgumentError("cannot compose symmetry groups with different N: $(a.N) vs $(b.N)")
     )
-    return _compose(sg1, sg2, sg1.dofo, sg1.N)
-end
-
-"""
-    ∘(csg::CombSymGroup, sg::SymGroup)
-
-Composition of a combined symmetry group with a symmetry group acting on the same
-DoF-object. The resulting symmetry group combines the cycles, check functions, apply
-functions, and factors of the input symmetry groups.
-
-# Arguments
-- `csg::`[`SymBasis.SymGroups.CombSymGroup`](@ref): The combined symmetry
-    group.
-- `sg::`[`SymBasis.SymGroups.SymGroup`](@ref): The symmetry group.
-
-# Returns
-- [`SymBasis.SymGroups.CombSymGroup`](@ref): The combined symmetry group.
-"""
-function Base.:(∘)(csg::CombSymGroup, sg::SymGroup)
-    csg.dofo == sg.dofo || throw(
-        ArgumentError("cannot compose symmetry groups acting on different DoF-objects")
-    )
-    csg.N == sg.N || throw(
-        ArgumentError(
-            "cannot compose symmetry groups with different N: $(csg.N) vs $(sg.N)"
-        ),
-    )
-    return _compose(csg, sg, csg.dofo, csg.N)
-end
-
-"""
-    ∘(csg::SymGroup, sg::CombSymGroup)
-
-Composition of a combined symmetry group with a symmetry group acting on the same
-DoF-object. The resulting symmetry group combines the cycles, check functions, apply
-functions, and factors of the input symmetry groups.
-
-# Arguments
-- `csg::`[`SymBasis.SymGroups.SymGroup`](@ref): The symmetry group.
-- `sg::`[`SymBasis.SymGroups.CombSymGroup`](@ref): The combined symmetry
-    group.
-
-# Returns
-- [`SymBasis.SymGroups.CombSymGroup`](@ref): The combined symmetry group.
-"""
-function Base.:(∘)(sg::SymGroup, csg::CombSymGroup)
-    csg.dofo == sg.dofo || throw(
-        ArgumentError("cannot compose symmetry groups acting on different DoF-objects")
-    )
-    csg.N == sg.N || throw(
-        ArgumentError(
-            "cannot compose symmetry groups with different N: $(csg.N) vs $(sg.N)"
-        ),
-    )
-    return _compose(sg, csg, csg.dofo, csg.N)
-end
-
-"""
-    ∘(csg1::CombSymGroup, csg2::CombSymGroup)
-
-Composition of two combined symmetry groups acting on the same DoF-object. The resulting
-symmetry group combines the cycles, check functions, apply functions, and factors of the
-input symmetry groups.
-
-# Arguments
-- `csg1::`[`SymBasis.SymGroups.CombSymGroup`](@ref): The first combined
-    symmetry group.
-- `csg2::`[`SymBasis.SymGroups.CombSymGroup`](@ref): The second combined
-    symmetry group.
-
-# Returns
-- [`SymBasis.SymGroups.CombSymGroup`](@ref): The combined symmetry group.
-"""
-function Base.:(∘)(csg1::CombSymGroup, csg2::CombSymGroup)
-    csg1.dofo == csg2.dofo || throw(
-        ArgumentError("cannot compose symmetry groups acting on different DoF-objects")
-    )
-    csg1.N == csg2.N || throw(
-        ArgumentError(
-            "cannot compose symmetry groups with different N: $(csg1.N) vs $(csg2.N)"
-        ),
-    )
-    return _compose(csg1, csg2, csg1.dofo, csg1.N)
+    return _compose(a, b)
 end

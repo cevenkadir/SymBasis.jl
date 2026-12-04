@@ -38,7 +38,7 @@ end
 # START -- check and apply functions for predefined symmetries
 function _check_multipole(
     state::BaseInt{T,Ti,B},
-    p::@NamedTuple{qₛ::T_qₛ, weights::T_weights, N::T_N, atol::T_atol, rtol::T_rtol}
+    p::@NamedTuple{qₛ::T_qₛ, weights::T_weights, N::T_N, atol::T_atol, rtol::T_rtol},
 ) where {
     T,
     Ti,

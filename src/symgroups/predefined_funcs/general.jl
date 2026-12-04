@@ -444,7 +444,7 @@ as defined in the named tuple `p`.
 """
 function _check_Ns(
     state::BaseInt{T,Ti,2},
-    p::@NamedTuple{N0::TN, N1::TN, N::TN}
+    p::@NamedTuple{N0::TN, N1::TN, N::TN},
 ) where {T,Ti,TN<:Integer}
     return count_ones(state.value) == p.N1
 end

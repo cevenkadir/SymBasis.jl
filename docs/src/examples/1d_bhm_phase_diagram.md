@@ -66,14 +66,14 @@ using LinearAlgebra, SparseArrays, Arpack
 n_max = 3  # maximum occupation number per site
 
 function build_boson_hamiltonian(N, ba; t=1.0, U=1.0)
-    hilbert_dim = length(ba.states)
+    hilbert_dim = length(basis_states(ba))
 
     # initialize vectors to store the row indices, column indices, and values
     I_vec = Int64[]
     J_vec = Int64[]
     V_vec = ComplexF64[]
 
-    for (n, sₙ) in enumerate(ba.states)
+    for (n, sₙ) in enumerate(basis_states(ba))
         Nₙ = ba.norms[n]
 
         # diagonal interaction term

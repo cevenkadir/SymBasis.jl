@@ -24,7 +24,7 @@ for k in 0:(L_dim-1), z in (1, -1)
     csg = sym(TotalMagnetization(0, L_dim), dofo) ∘
           sym(Translational(k, mod1.((1:L_dim) .+ 1, L_dim)), dofo) ∘
           sym(SpinInversion(z, L_dim), dofo)
-    global tot_dim += length(basis(dofo, L_dim, csg).states)
+    global tot_dim += length(basis_states(basis(dofo, L_dim, csg)))
 end
 
 @printf("Σ over all (k, z) sectors = %d\nbinomial(%d, %d)            = %d\n",
@@ -90,10 +90,10 @@ Finally, every number on this page is quoted with its uncertainty. The standard 
 One builder covers all three models — a list of `(distance, J, Δ)` couplings plus an optional field, assembled with the recipe from the [operator construction](@ref "Operator construction") page:
 ```@example levelstat
 function build_chain(L, ba; couplings=((1, 1.0, 0.8),), fields=nothing, T=Float64)
-    dim = length(ba.states)
+    dim = length(basis_states(ba))
     I_vec, J_vec, V_vec = Int[], Int[], T[]
 
-    for (n, sₙ) in enumerate(ba.states)
+    for (n, sₙ) in enumerate(basis_states(ba))
         Nₙ = ba.norms[n]
         diag_val = zero(T)
 
@@ -175,7 +175,7 @@ sparse(chain_H(L_oa; couplings=((1, 1.0, 1.0),), fields=hs), ba_fld)
     is spin *down*. The two conventions are exactly opposite:
     ```@example levelstat
     ba_one = basis(dofo, 2, sym(TotalMagnetization(0, 2), dofo))
-    s_one = ba_one.states[1]
+    s_one = basis_states(ba_one)[1]
     d_one = Int(read(s_one, 1))
 
     (; digit=d_one, Sᶻ=dofo.ldof[d_one+1],
@@ -229,8 +229,8 @@ end
 
 function sector_spectrum(L, s; couplings)
     ba = sector_basis(L, s.k, s.z; p=s.p)
-    isempty(ba.states) && return Float64[], 0
-    return spectrum(sparse(chain_H(L; couplings=couplings), ba)), length(ba.states)
+    isempty(basis_states(ba)) && return Float64[], 0
+    return spectrum(sparse(chain_H(L; couplings=couplings), ba)), length(basis_states(ba))
 end
 nothing # hide
 ```
@@ -264,7 +264,7 @@ function model_c(L, W, nreal; seed=1234)
         n_deg += nd
     end
     m, e = mean_r(all_r)
-    return (; W, mean=m, err=e, n=length(all_r), n_deg, dim=length(ba.states))
+    return (; W, mean=m, err=e, n=length(all_r), n_deg, dim=length(basis_states(ba)))
 end
 
 Ws = (0.5, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0)
@@ -334,7 +334,7 @@ mB, eB = mean_r(rB)
 
 @printf("L = 20, k = 0, p = +1, z = +1\n")
 @printf("  sector dimension  = %d\n  ratios used       = %d\n",
-    length(ba20.states), length(rB))
+    length(basis_states(ba20)), length(rB))
 @printf("  exact degeneracies= %d\n", degB)
 @printf("  <r>               = %.4f ± %.4f   (GOE = %.4f)\n", mB, eB, GOE)
 @assert degB == 0

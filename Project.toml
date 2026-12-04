@@ -4,10 +4,12 @@ version = "0.4.0"
 authors = ["cevenkadir <9449257+cevenkadir@users.noreply.github.com>"]
 
 [deps]
+OrderedCollections = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
 BitPermutations = "81206824-6155-40a8-95f7-18696067be4d"
 PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 
 [compat]
+OrderedCollections = "1.1, 2"
 BitPermutations = "0.3.2"
 PrecompileTools = "1.0.1"
 julia = "1.10"

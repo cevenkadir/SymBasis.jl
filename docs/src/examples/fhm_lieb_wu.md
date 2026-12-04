@@ -59,10 +59,10 @@ function hop!(I, J, V, ba, sₙ, n, Nₙ, site_from, site_to, flavor, t)
 end
 
 function build_hamiltonian(N, ba; t=1.0, U=0.0)
-    hilbert_dim = length(ba.states)
+    hilbert_dim = length(basis_states(ba))
     I_vec, J_vec, V_vec = Int[], Int[], ComplexF64[]
 
-    for (n, sₙ) in enumerate(ba.states)
+    for (n, sₙ) in enumerate(basis_states(ba))
         Nₙ = ba.norms[n]
 
         for d in eachdigit(sₙ, N)
@@ -95,7 +95,7 @@ function half_filled_sector(N, K)
 end
 
 ba = half_filled_sector(8, 0)
-length(ba.states)
+length(basis_states(ba))
 ```
 
 Or more compactly, we can use [OperatorAlgebra.jl](https://github.com/h-mnzlr/OperatorAlgebra.jl) to construct the Hamiltonian. Its `fermion(...)` tag assumes one mode per site by default, but a `SpinfulFermion` digit packs two (spin-down and spin-up), so real occupation parity is `[0, 1, 1, 0]`, not `[0, 1, 0, 1]`. Its `ExchangeStyle` trait covers that: a custom `Fermionic` site with its own `site_parity` fixes `normal_order`, `apply`, and `sparse` alike.

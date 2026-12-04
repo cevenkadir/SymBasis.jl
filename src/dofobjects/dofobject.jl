@@ -68,11 +68,11 @@ create the base integer.
 - [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The base integer type corresponding
     to the object.
 """
-function bint(dofo::DoFObject{B,<:Any,T,Ti}) where {B,T,Ti}
+function bint(::DoFObject{B,<:Any,T,Ti}) where {B,T,Ti}
     return BaseInt{T,Ti,B}
 end
 
-function Base.length(dofo::DoFObject{B}) where {B}
+function Base.length(::DoFObject{B}) where {B}
     return B
 end
 

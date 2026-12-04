@@ -125,7 +125,7 @@ symmetry where the state remains unchanged, the function simply returns the inpu
 # Returns
 - [`SymBasis.DigitBase.BaseInt`](@ref): The unchanged state.
 """
-function apply_multipole(p::NamedTuple, state::BaseInt)
+function apply_multipole(::NamedTuple, state::BaseInt)
     return state
 end
 

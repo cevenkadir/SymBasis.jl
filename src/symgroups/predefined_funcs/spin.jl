@@ -21,9 +21,9 @@ end
 _multipole_eltype(::Type{Tw}) where {Tw<:Rational} = Tw
 _multipole_eltype(::Type{Tw}) where {Tw<:Real} = float(promote_type(Tw, Float64))
 
-function _build_eff_weights(weights::AbstractMatrix{Tw}, RANK::Integer) where {Tw}
+function _build_eff_weights(weights::AbstractMatrix, RANK::Integer)
     N, D = size(weights)
-    eff = Matrix{Tw}(undef, N, D^RANK)
+    eff = Matrix{eltype(weights)}(undef, N, D^RANK)
     for i in 1:N
         row = weights[i, :]
         w = row
@@ -36,21 +36,8 @@ function _build_eff_weights(weights::AbstractMatrix{Tw}, RANK::Integer) where {T
 end
 
 # START -- check and apply functions for predefined symmetries
-function _check_multipole(
-    state::BaseInt{T,Ti,B},
-    p::@NamedTuple{qₛ::T_qₛ, weights::T_weights, N::T_N, atol::T_atol, rtol::T_rtol},
-) where {
-    T,
-    Ti,
-    B,
-    T_qₛ,
-    Tw<:Real,
-    T_weights<:AbstractMatrix{Tw},
-    T_N<:Integer,
-    T_atol<:Real,
-    T_rtol<:Real,
-}
-    ET = _multipole_eltype(Tw)
+function _check_multipole(state::BaseInt{T,<:Any,B}, p::NamedTuple) where {T,B}
+    ET = _multipole_eltype(eltype(p.weights))
     BB = T(B)
 
     RANK = ndims(p.qₛ)
@@ -106,11 +93,7 @@ function _check_multipole(
 end
 
 """
-    check_multipole(
-        p::NamedTuple,
-        state::SymBasis.DigitBase.BaseInt{T,Ti,B},
-        prev_bool::Bool
-    ) where {T,Ti,B}
+    check_multipole(p::NamedTuple, state::SymBasis.DigitBase.BaseInt, prev_bool::Bool)
 
 Check if the given state satisfies the multipole symmetry defined by `p`. The function
 computes the multipole sum for the state using the weights and compares it to the target qₛ
@@ -118,41 +101,31 @@ values. The result is combined with `prev_bool`.
 
 # Arguments
 - `p::NamedTuple`: A named tuple containing the multipole symmetry parameters.
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The state to be checked.
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref): The state to be checked.
 - `prev_bool::Bool`: The previous boolean value to be combined with the check result.
 
 # Returns
 - `Bool`: The combined result of the previous boolean and the multipole symmetry check.
 """
-function check_multipole(
-    p::NamedTuple,
-    state::BaseInt{T,Ti,B},
-    prev_bool::Bool,
-) where {T,Ti,B}
+function check_multipole(p::NamedTuple, state::BaseInt, prev_bool::Bool)
     return prev_bool * _check_multipole(state, p)
 end
 
 """
-    apply_multipole(
-        p::NamedTuple,
-        state::SymBasis.DigitBase.BaseInt{T,Ti,B}
-    ) where {T,Ti,B}
+    apply_multipole(p::NamedTuple, state::SymBasis.DigitBase.BaseInt)
 
 Apply the multipole symmetry operation defined by `p` to the given state. Since this is a
 symmetry where the state remains unchanged, the function simply returns the input state.
 
 # Arguments
 - `p::NamedTuple`: A named tuple containing the multipole symmetry parameters.
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The state to which the multipole
-    symmetry operation will be applied.
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref): The state to which the multipole symmetry
+    operation will be applied.
 
 # Returns
-- [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The unchanged state.
+- [`SymBasis.DigitBase.BaseInt`](@ref): The unchanged state.
 """
-function apply_multipole(
-    p::NamedTuple,
-    state::BaseInt{T,Ti,B},
-) where {T,Ti,B}
+function apply_multipole(::NamedTuple, state::BaseInt)
     return state
 end
 
@@ -160,29 +133,29 @@ end
 
 # START -- predefined symmetry group wrappers for end users
 """
-    TotalMagnetization{T_s<:Rational,T_N<:Integer} <: SymBasis.SymGroups.AbstractSymSpec
+    TotalMagnetization <: SymBasis.SymGroups.AbstractSymSpec
 
 A concrete subtype of [`SymBasis.SymGroups.AbstractSymSpec`](@ref) representing a total
-magnetization symmetry specification. The type parameter `T_s` represents the target total
-magnetization quantum number, while `T_N` represents the number of sites.
+magnetization symmetry specification.
 
 # Constructor Arguments
-- `mag::T_s`: The target total magnetization quantum number for the symmetry specification.
-- `N::T_N`: The number of sites.
+- `mag::Rational`: The target total magnetization quantum number for the symmetry
+    specification.
+- `N::Integer`: The number of sites.
 
 # Returns
-- `TotalMagnetization{T_s,T_N}`: An instance of `TotalMagnetization` representing the
-    specified total magnetization symmetry.
+- `TotalMagnetization`: An instance of `TotalMagnetization` representing the specified
+    total magnetization symmetry.
 """
-struct TotalMagnetization{T_s<:Rational,T_N<:Integer} <: AbstractSymSpec
-    mag::T_s
-    N::T_N
+struct TotalMagnetization <: AbstractSymSpec
+    mag::Rational{Int}
+    N::Int
 
-    function TotalMagnetization(mag::T_s, N::T_N) where {T_s,T_N}
+    function TotalMagnetization(mag::Rational, N::Integer)
         (denominator(mag) == 1 || denominator(mag) == 2) ||
             throw(ArgumentError("mag must be an integer or half-integer, got $mag"))
 
-        return new{T_s,T_N}(mag, N)
+        return new(mag, N)
     end
 end
 
@@ -221,9 +194,9 @@ TotalMagnetization(mag::AbstractFloat, N) = TotalMagnetization(rationalize(mag),
 
 """
     sym(
-        ss::SymBasis.SymGroups.TotalMagnetization{T_s,T_N},
-        dofo::SymBasis.DoFObjects.DoFObject{B,T_s,T,Ti}
-    ) where {B,T_s,T,Ti,T_N}
+        ss::SymBasis.SymGroups.TotalMagnetization,
+        dofo::SymBasis.DoFObjects.DoFObject{B}
+    ) where {B}
 
 Create a total magnetization symmetry group for the given spin DoF-object `dofo`, and target
 total magnetization specification `ss`.
@@ -234,20 +207,17 @@ does not track the number of signatures; with a single signature, as is always t
 spin-1/2, the plain `N0`, …, `N(B-1)` cycle is kept.
 
 # Arguments
-- `ss::`[`SymBasis.SymGroups.TotalMagnetization`](@ref)`{T_s,T_N}`: The total magnetization
-    symmetry specification.
-- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_s,T,Ti}`: The DoF-object.
+- `ss::`[`SymBasis.SymGroups.TotalMagnetization`](@ref): The total magnetization symmetry
+    specification.
+- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B}`: The DoF-object.
 
 # Returns
 - [`SymBasis.SymGroups.SymGroup`](@ref): The total magnetization symmetry group.
 """
-function sym(
-    ss::TotalMagnetization{T_s,T_N},
-    dofo::DoFObject{B,T_s,T,Ti},
-) where {B,T_s,T,Ti,T_N}
+function sym(ss::TotalMagnetization, dofo::DoFObject{B}) where {B}
     dofo.type == :Spin ||
         throw(ArgumentError("expected a Spin DoF-object, got $(dofo.type)"))
-    s = T_s((length(dofo) - 1) // 2)
+    s = (B - 1) // 2
 
     all_spin_sumₛ = combos_spin_sum(s, ss.mag, ss.N)
 
@@ -269,43 +239,42 @@ function sym(
 end
 
 """
-    SpinMultipole{RANK,T_q<:Real,T_w<:Real,T_N<:Integer,T_tol<:Real} <:
-        SymBasis.SymGroups.AbstractSymSpec
+    SpinMultipole <: SymBasis.SymGroups.AbstractSymSpec
 
 A concrete subtype of [`SymBasis.SymGroups.AbstractSymSpec`](@ref) representing a spin
 multipole symmetry specification.
 
 # Constructor Arguments
-- `qₛ::AbstractArray{T_q,RANK}`: The target multipole quantum numbers for the symmetry
-    specification.
-- `weights::AbstractMatrix{T_w}`: The weights used to compute the multipole sum from the
+- `qₛ::AbstractArray{<:Real}`: The target multipole quantum numbers for the symmetry
+    specification. Its number of dimensions is the rank of the multipole.
+- `weights::AbstractMatrix{<:Real}`: The weights used to compute the multipole sum from the
     spin projections.
-- `N::T_N`: The number of sites.
+- `N::Integer`: The number of sites.
 
 # Constructor Keyword Arguments
-- `atol::T_tol=0.0`: The absolute tolerance for comparing the computed multipole sum to the
+- `atol::Real=0.0`: The absolute tolerance for comparing the computed multipole sum to the
     target values.
-- `rtol::T_tol=rtoldefault(T_q, T_w, atol)`: The relative tolerance for comparing the
-    computed multipole sum to the target values. By default, it is determined based on the
-    types of `T_q` and `T_w`, and the value of `atol`.
+- `rtol::Real`: The relative tolerance for comparing the computed multipole sum to the
+    target values. By default, it is determined based on the element types of `qₛ` and
+    `weights`, and the value of `atol`.
 
 # Returns
-- `SpinMultipole{RANK,T_q,T_w,T_N,T_tol}`: An instance of `SpinMultipole` representing the
-    specified spin multipole symmetry.
+- `SpinMultipole`: An instance of `SpinMultipole` representing the specified spin multipole
+    symmetry.
 """
-struct SpinMultipole{RANK,T_q<:Real,T_w<:Real,T_N<:Integer,T_atol<:Real,T_rtol<:Real} <:
-       AbstractSymSpec
-    qₛ::AbstractArray{T_q,RANK}
-    weights::AbstractMatrix{T_w}
-    N::T_N
-    atol::T_atol
-    rtol::T_rtol
+struct SpinMultipole <: AbstractSymSpec
+    qₛ::AbstractArray{<:Real}
+    weights::AbstractMatrix{<:Real}
+    N::Int
+    atol::Real
+    rtol::Real
 
     function SpinMultipole(
-        qₛ::AbstractArray{T_q,RANK}, weights::AbstractMatrix{T_w}, N::T_N;
-        atol::T_atol=0.0, rtol::T_rtol=rtoldefault(T_q, _multipole_eltype(T_w), atol),
-    ) where {RANK,T_q,T_w,T_N,T_atol,T_rtol}
-
+        qₛ::AbstractArray{<:Real}, weights::AbstractMatrix{<:Real}, N::Integer;
+        atol::Real=0.0,
+        rtol::Real=rtoldefault(eltype(qₛ), _multipole_eltype(eltype(weights)), atol),
+    )
+        RANK = ndims(qₛ)
         RANK >= 1 ||
             throw(ArgumentError("qₛ must have at least one dimension, got RANK=$RANK"))
         _validate_qₛ(qₛ)
@@ -316,17 +285,12 @@ struct SpinMultipole{RANK,T_q<:Real,T_w<:Real,T_N<:Integer,T_atol<:Real,T_rtol<:
                 ),
             )
 
-        return new{RANK,T_q,T_w,T_N,T_atol,T_rtol}(
-            qₛ, _build_eff_weights(weights, RANK), N, atol, rtol
-        )
+        return new(qₛ, _build_eff_weights(weights, RANK), N, atol, rtol)
     end
 end
 
 """
-    SpinMultipole(
-        q::T_q, weights::AbstractVector{T_w}, N;
-        rank::Integer=1, kwargs...
-    ) where {T_q<:Real,T_w<:Real}
+    SpinMultipole(q::Real, weights::AbstractVector{<:Real}, N; rank::Integer=1, kwargs...)
 
 Convenience constructor for [`SymBasis.SymGroups.SpinMultipole`](@ref) that accepts a single
 target multipole quantum number `q` and a vector of weights, and constructs the full `qₛ`
@@ -335,8 +299,8 @@ multipole, which determines the number of dimensions in the `qₛ` array. The re
 keyword arguments are passed to the main constructor.
 
 # Arguments
-- `q::T_q`: The target multipole quantum number for the symmetry specification.
-- `weights::AbstractVector{T_w}`: The weights used to compute the multipole sum from the
+- `q::Real`: The target multipole quantum number for the symmetry specification.
+- `weights::AbstractVector{<:Real}`: The weights used to compute the multipole sum from the
     spin projections.
 - `N`: The number of sites.
 
@@ -350,9 +314,9 @@ keyword arguments are passed to the main constructor.
     the specified spin multipole symmetry.
 """
 function SpinMultipole(
-    q::T_q, weights::AbstractVector{T_w}, N;
+    q::Real, weights::AbstractVector{<:Real}, N;
     rank::Integer=1, kwargs...,
-) where {T_q<:Real,T_w<:Real}
+)
     return SpinMultipole(
         fill(q, ntuple(_ -> 1, rank)), reshape(weights, N, 1), N;
         kwargs...,
@@ -360,27 +324,21 @@ function SpinMultipole(
 end
 
 """
-    sym(
-        ss::SymBasis.SymGroups.SpinMultipole{RANK,T_q,T_w,T_N},
-        dofo::SymBasis.DoFObjects.DoFObject{B,T_s,T,Ti}
-    ) where {B,T_s,T,Ti,RANK,T_q,T_w,T_N}
+    sym(ss::SymBasis.SymGroups.SpinMultipole, dofo::SymBasis.DoFObjects.DoFObject)
 
 Create a spin multipole symmetry group for the given DoF-object `dofo`, and spin multipole
 symmetry specification `ss`. The function computes the multipole sum for each state using
 the weights and checks if it matches the target qₛ values within the specified tolerances.
 
 # Arguments
-- `ss::`[`SymBasis.SymGroups.SpinMultipole`](@ref)`{RANK,T_q,T_w,T_N}`: The spin multipole
-    symmetry specification.
-- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_s,T,Ti}`: The DoF-object.
+- `ss::`[`SymBasis.SymGroups.SpinMultipole`](@ref): The spin multipole symmetry
+    specification.
+- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref): The DoF-object.
 
 # Returns
 - [`SymBasis.SymGroups.SymGroup`](@ref): The spin multipole symmetry group.
 """
-function sym(
-    ss::SpinMultipole{RANK,T_q,T_w,T_N,T_atol,T_rtol},
-    dofo::DoFObject{B,T_s,T,Ti},
-) where {B,T_s,T,Ti,RANK,T_q,T_w,T_N,T_atol,T_rtol}
+function sym(ss::SpinMultipole, dofo::DoFObject)
     dofo.type == :Spin ||
         throw(ArgumentError("expected a Spin DoF-object, got $(dofo.type)"))
 
@@ -398,36 +356,35 @@ function sym(
 end
 
 """
-    SpinInversion{T_z<:Integer,T_N<:Integer} <: SymBasis.SymGroups.AbstractSymSpec
+    SpinInversion <: SymBasis.SymGroups.AbstractSymSpec
 
 A concrete subtype of [`SymBasis.SymGroups.AbstractSymSpec`](@ref) representing a spin
-inversion symmetry specification. The type parameter `T_z` represents the spin inversion
-quantum number, while `T_N` represents the number of sites.
+inversion symmetry specification.
 
 # Constructor Arguments
-- `z::T_z`: The parity quantum number (either `-1` or `1`).
-- `N::T_N`: The number of sites.
+- `z::Integer`: The parity quantum number (either `-1` or `1`).
+- `N::Integer`: The number of sites.
 
 # Returns
-- `SpinInversion{T_z,T_N}`: An instance of `SpinInversion` representing the specified spin
-    inversion symmetry.
+- `SpinInversion`: An instance of `SpinInversion` representing the specified spin inversion
+    symmetry.
 """
-struct SpinInversion{T_z<:Integer,T_N<:Integer} <: AbstractSymSpec
-    z::T_z
-    N::T_N
+struct SpinInversion <: AbstractSymSpec
+    z::Int
+    N::Int
 
-    function SpinInversion(z::T_z, N::T_N) where {T_z,T_N}
-        (z == T_z(-1) || z == T_z(1)) || throw(ArgumentError("z must be -1 or 1, got $z"))
+    function SpinInversion(z::Integer, N::Integer)
+        (z == -1 || z == 1) || throw(ArgumentError("z must be -1 or 1, got $z"))
 
-        return new{T_z,T_N}(z, N)
+        return new(z, N)
     end
 end
 
 """
     sym(
-        ss::SymBasis.SymGroups.SpinInversion{T_z,T_N},
-        dofo::SymBasis.DoFObjects.DoFObject{B,T_s,T,Ti}
-    ) where {B,T_s,T,Ti,T_z,T_N}
+        ss::SymBasis.SymGroups.SpinInversion,
+        dofo::SymBasis.DoFObjects.DoFObject{B,<:Any,<:Any,Ti}
+    ) where {B,Ti}
 
 Create a spin inversion symmetry group for the given DoF-object `dofo`, and spin inversion
 symmetry specification `ss`. The group has one cycle per flip (unflipped and flipped), each
@@ -440,22 +397,19 @@ cycles rather than two per signature. With a single signature, as is always the 
 spin-1/2, the plain `N0`, …, `N(B-1)` cycles are kept.
 
 # Arguments
-- `ss::`[`SymBasis.SymGroups.SpinInversion`](@ref)`{T_z,T_N}`: The spin inversion symmetry
+- `ss::`[`SymBasis.SymGroups.SpinInversion`](@ref): The spin inversion symmetry
     specification.
-- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_s,T,Ti}`: The DoF-object.
+- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,<:Any,<:Any,Ti}`: The DoF-object.
 
 # Returns
 - [`SymBasis.SymGroups.SymGroup`](@ref): The spin inversion symmetry group.
 """
-function sym(
-    ss::SpinInversion{T_z,T_N},
-    dofo::DoFObject{B,T_s,T,Ti},
-) where {B,T_s,T,Ti,T_z,T_N}
+function sym(ss::SpinInversion, dofo::DoFObject{B,<:Any,<:Any,Ti}) where {B,Ti}
     dofo.type == :Spin ||
         throw(ArgumentError("expected a Spin DoF-object, got $(dofo.type)"))
-    s = T_s((length(dofo) - 1) // 2)
+    s = (B - 1) // 2
 
-    sites = 1:ss.N |> collect
+    sites = collect(Ti, 1:ss.N)
 
     all_spin_sumₛ = combos_spin_sum(s, 0 // 1, ss.N)
 

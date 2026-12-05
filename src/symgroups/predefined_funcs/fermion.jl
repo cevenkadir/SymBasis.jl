@@ -2,31 +2,27 @@ using SymBasis.Miscs: combos_dof_sum_weighted, _invperm
 
 # For spinless fermions
 """
-    TotalSpinlessFermionicNumber{T_b<:Integer,T_N<:Integer}
-        <: SymBasis.SymGroups.AbstractSymSpec
+    TotalSpinlessFermionicNumber <: SymBasis.SymGroups.AbstractSymSpec
 
 A concrete subtype of [`SymBasis.SymGroups.AbstractSymSpec`](@ref) representing a total
-spinless fermionic number symmetry specification. The type parameter `T_b` represents the
-target total fermion number quantum number, while `T_N` represents the number of sites.
+spinless fermionic number symmetry specification.
 
 This symmetry selects the subspace with fixed total fermion number, i.e. states whose
 binary occupations sum to `n_particles`.
 
 # Constructor Arguments
-- `n_particles::T_b`: The target total fermion number quantum number.
-- `N::T_N`: The number of sites.
+- `n_particles::Integer`: The target total fermion number quantum number.
+- `N::Integer`: The number of sites.
 
 # Returns
-- `TotalSpinlessFermionicNumber{T_b,T_N}`: An instance of `TotalSpinlessFermionicNumber`
+- `TotalSpinlessFermionicNumber`: An instance of `TotalSpinlessFermionicNumber`
     representing the specified total spinless fermionic number symmetry.
 """
-struct TotalSpinlessFermionicNumber{T_b<:Integer,T_N<:Integer} <: AbstractSymSpec
-    n_particles::T_b
-    N::T_N
+struct TotalSpinlessFermionicNumber <: AbstractSymSpec
+    n_particles::Int
+    N::Int
 
-    function TotalSpinlessFermionicNumber(
-        n_particles::T_b, N::T_N
-    ) where {T_b,T_N}
+    function TotalSpinlessFermionicNumber(n_particles::Integer, N::Integer)
         n_particles >= 0 || throw(
             ArgumentError("Number of particles must be non-negative, got $n_particles")
         )
@@ -36,15 +32,12 @@ struct TotalSpinlessFermionicNumber{T_b<:Integer,T_N<:Integer} <: AbstractSymSpe
             ),
         )
 
-        return new{T_b,T_N}(n_particles, N)
+        return new(n_particles, N)
     end
 end
 
 """
-    phase_perm_fermionic(
-        p::NamedTuple,
-        state::SymBasis.DigitBase.BaseInt{T,Ti,B}
-    ) where {T,Ti,B}
+    phase_perm_fermionic(p::NamedTuple, state::SymBasis.DigitBase.BaseInt)
 
 Compute the fermionic sign (`1` or `-1`) that arises from applying the permutation `p.perm`
 to the occupied sites of `state`, i.e. the parity of the permutation restricted to the
@@ -70,10 +63,7 @@ bit each step); other bases use a sequential digit-by-digit `divrem` pass.
 # Returns
 - `Int`: `1` for an even permutation of the occupied sites, `-1` for an odd one.
 """
-function phase_perm_fermionic(
-    p::NamedTuple,
-    state::BaseInt{T,Ti,B},
-) where {T,Ti,B}
+function phase_perm_fermionic(p::NamedTuple, state::BaseInt)
     # Cycles built by `sym(...)` carry the precomputed inverse permutation; fall back to
     # computing it for user-built cycles. (`haskey` on a NamedTuple is compile-time.)
     inv_perm = haskey(p, :invperm) ? p.invperm : _invperm(p.perm)
@@ -87,8 +77,8 @@ end
 # bitmask of already-mapped positions — no intermediate vectors.
 function _phase_perm_fermionic(
     inv_perm::AbstractVector{<:Integer},
-    state::BaseInt{T,Ti,2},
-) where {T,Ti}
+    state::BaseInt{T,<:Any,2},
+) where {T}
     v = state.value
     seen = zero(T)
     n_inversions = 0
@@ -105,8 +95,8 @@ end
 
 function _phase_perm_fermionic(
     inv_perm::AbstractVector{<:Integer},
-    state::BaseInt{T,Ti,B},
-) where {T,Ti,B}
+    state::BaseInt{T,<:Any,B},
+) where {T,B}
     BB = T(B)
     v = state.value
     seen = zero(T)
@@ -129,8 +119,8 @@ end
     _phase_perm_fermionic(
         inv_perm::AbstractVector{<:Integer},
         parity::NTuple{B,Bool},
-        state::SymBasis.DigitBase.BaseInt{T,Ti,B}
-    ) where {T,Ti,B}
+        state::SymBasis.DigitBase.BaseInt{T,<:Any,B}
+    ) where {T,B}
 
 Parity of the permutation restricted to *occupied* digits, generalized to a multi-particle
 local Hilbert space (e.g. `SpinfulFermion`, where a single digit can encode `0`, `1`, or more
@@ -143,8 +133,8 @@ consistent with the ascending-spin-projection intra-site operator ordering used 
 function _phase_perm_fermionic(
     inv_perm::AbstractVector{<:Integer},
     parity::NTuple{B,Bool},
-    state::BaseInt{T,Ti,B},
-) where {T,Ti,B}
+    state::BaseInt{T,<:Any,B},
+) where {T,B}
     BB = T(B)
     v = state.value
     seen = zero(T)
@@ -166,9 +156,9 @@ end
 
 """
     sym(
-        ss::SymBasis.SymGroups.TotalSpinlessFermionicNumber{T_b,T_N},
-        dofo::SymBasis.DoFObjects.DoFObject{B,T_b,T,Ti}
-    ) where {B,T_b,T,Ti,T_N}
+        ss::SymBasis.SymGroups.TotalSpinlessFermionicNumber,
+        dofo::SymBasis.DoFObjects.DoFObject
+    )
 
 Create a total spinless fermionic number symmetry group for the given spinless fermionic
 DoF-object `dofo`, and target total spinless fermionic number specification `ss`. The
@@ -176,19 +166,16 @@ function generates all combinations of occupation numbers that sum to the target
 particles.
 
 # Arguments
-- `ss::`[`SymBasis.SymGroups.TotalSpinlessFermionicNumber`](@ref)`{T_b,T_N}`: The total
-    spinless fermionic number symmetry specification.
-- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_b,T,Ti}`: The DoF-object
-    representing spinless fermions.
+- `ss::`[`SymBasis.SymGroups.TotalSpinlessFermionicNumber`](@ref): The total spinless
+    fermionic number symmetry specification.
+- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref): The DoF-object representing spinless
+    fermions.
 
 # Returns
 - [`SymBasis.SymGroups.SymGroup`](@ref): The total spinless fermionic number symmetry
     group.
 """
-function sym(
-    ss::TotalSpinlessFermionicNumber{T_b,T_N},
-    dofo::DoFObject{B,T_b,T,Ti},
-) where {B,T_b,T,Ti,T_N}
+function sym(ss::TotalSpinlessFermionicNumber, dofo::DoFObject)
     dofo.type == :SpinlessFermion ||
         throw(ArgumentError("expected a SpinlessFermion DoF-object, got $(dofo.type)"))
 
@@ -209,8 +196,7 @@ end
 
 # For spinful fermions
 """
-    TotalSpinfulFermionicNumber{T_b<:Integer,T_N<:Integer}
-        <: SymBasis.SymGroups.AbstractSymSpec
+    TotalSpinfulFermionicNumber <: SymBasis.SymGroups.AbstractSymSpec
 
 A concrete subtype of [`SymBasis.SymGroups.AbstractSymSpec`](@ref) representing a
 spin-resolved fermionic number symmetry specification for a spin-1/2 `SpinfulFermion`
@@ -218,18 +204,16 @@ DoF-object (exactly 2 distinct spin projections). Selects the subspace with fixe
 spin-up count `n_up` and spin-down count `n_down` separately.
 
 # Fields
-- `n_up::T_b`: The target spin-up fermion number quantum number.
-- `n_down::T_b`: The target spin-down fermion number quantum number.
-- `N::T_N`: The number of sites.
+- `n_up::Int`: The target spin-up fermion number quantum number.
+- `n_down::Int`: The target spin-down fermion number quantum number.
+- `N::Int`: The number of sites.
 """
-struct TotalSpinfulFermionicNumber{T_b<:Integer,T_N<:Integer} <: AbstractSymSpec
-    n_up::T_b
-    n_down::T_b
-    N::T_N
+struct TotalSpinfulFermionicNumber <: AbstractSymSpec
+    n_up::Int
+    n_down::Int
+    N::Int
 
-    function TotalSpinfulFermionicNumber(
-        n_up::T_b, n_down::T_b, N::T_N
-    ) where {T_b,T_N}
+    function TotalSpinfulFermionicNumber(n_up::Integer, n_down::Integer, N::Integer)
         n_up >= 0 || throw(
             ArgumentError("Number of spin-up particles must be non-negative, got $n_up")
         )
@@ -244,15 +228,15 @@ struct TotalSpinfulFermionicNumber{T_b<:Integer,T_N<:Integer} <: AbstractSymSpec
             ),
         )
 
-        return new{T_b,T_N}(n_up, n_down, N)
+        return new(n_up, n_down, N)
     end
 end
 
 """
     sym(
-        ss::SymBasis.SymGroups.TotalSpinfulFermionicNumber{T_b,T_N},
-        dofo::SymBasis.DoFObjects.DoFObject{B,T_ldof,T,Ti}
-    ) where {B,T_ldof,T,Ti,T_b,T_N}
+        ss::SymBasis.SymGroups.TotalSpinfulFermionicNumber,
+        dofo::SymBasis.DoFObjects.DoFObject{B}
+    ) where {B}
 
 Create a spin-resolved fermionic number symmetry group for the given spin-1/2 spinful
 fermionic DoF-object `dofo`, fixing `N_up = ss.n_up` and `N_down = ss.n_down`
@@ -264,10 +248,7 @@ two-component [`SymBasis.SymGroups.WeightedCounts`](@ref) — one weight table p
 projection — so `length(sg.cycles)` does not track the number of signatures; with a single
 signature the plain `N0`, …, `N(B-1)` cycle is kept.
 """
-function sym(
-    ss::TotalSpinfulFermionicNumber{T_b,T_N},
-    dofo::DoFObject{B,T_ldof,T,Ti},
-) where {B,T_ldof,T,Ti,T_b,T_N}
+function sym(ss::TotalSpinfulFermionicNumber, dofo::DoFObject{B}) where {B}
     dofo.type == :SpinfulFermion ||
         throw(ArgumentError("expected a SpinfulFermion DoF-object, got $(dofo.type)"))
 
@@ -305,10 +286,7 @@ function sym(
 end
 
 """
-    apply_spinful_fermion_relabel(
-        p::NamedTuple,
-        state::SymBasis.DigitBase.BaseInt{T,Ti,B}
-    ) where {T,Ti,B}
+    apply_spinful_fermion_relabel(p::NamedTuple, state::SymBasis.DigitBase.BaseInt)
 
 Apply a per-digit relabeling to every site of `state`. `p` must carry a `sites` field (the
 site positions to visit) and a `relabel` field (`relabel[d+1]` gives the new digit for old
@@ -317,12 +295,9 @@ spin-up/spin-down exchange at every site (a relabeling of each site's own local 
 opposed to [`apply_perm`](@ref)/[`apply_perm_fermionic`](@ref), which permute *sites*).
 
 # Returns
-- [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The state after relabeling every digit.
+- [`SymBasis.DigitBase.BaseInt`](@ref): The state after relabeling every digit.
 """
-function apply_spinful_fermion_relabel(
-    p::NamedTuple,
-    state::BaseInt{T,Ti,B},
-) where {T,Ti,B}
+function apply_spinful_fermion_relabel(p::NamedTuple, state::BaseInt)
     new_state = state
     for x in p.sites
         d = read(new_state, x)
@@ -332,10 +307,7 @@ function apply_spinful_fermion_relabel(
 end
 
 """
-    phase_spinful_fermion_relabel(
-        p::NamedTuple,
-        state::SymBasis.DigitBase.BaseInt{T,Ti,B}
-    ) where {T,Ti,B}
+    phase_spinful_fermion_relabel(p::NamedTuple, state::SymBasis.DigitBase.BaseInt)
 
 Compute the fermionic sign of relabeling every site of `state` per `p.relabel` (see
 [`apply_spinful_fermion_relabel`](@ref)). `p` must carry a `sites` field and a `sign_lut`
@@ -347,10 +319,7 @@ moves between sites, so the total sign is simply the product of independent per-
 # Returns
 - `Int`: The product of `p.sign_lut[read(state,x)+1]` over every site `x` in `p.sites`.
 """
-function phase_spinful_fermion_relabel(
-    p::NamedTuple,
-    state::BaseInt{T,Ti,B},
-) where {T,Ti,B}
+function phase_spinful_fermion_relabel(p::NamedTuple, state::BaseInt)
     sign = 1
     for x in p.sites
         sign *= p.sign_lut[read(state, x)+1]
@@ -359,7 +328,7 @@ function phase_spinful_fermion_relabel(
 end
 
 """
-    FermionicSpinInversion{T_z<:Integer,T_N<:Integer} <: SymBasis.SymGroups.AbstractSymSpec
+    FermionicSpinInversion <: SymBasis.SymGroups.AbstractSymSpec
 
 A concrete subtype of [`SymBasis.SymGroups.AbstractSymSpec`](@ref) representing the
 simultaneous exchange of spin-up and spin-down fermions at every site of a spin-1/2
@@ -373,35 +342,33 @@ with [`TotalSpinfulFermionicNumber`](@ref), it is a meaningful (non-degenerate) 
 when `n_up == n_down`.
 
 # Fields
-- `z::T_z`: The spin-inversion parity quantum number (either `-1` or `1`).
-- `N::T_N`: The number of sites.
+- `z::Int`: The spin-inversion parity quantum number (either `-1` or `1`).
+- `N::Int`: The number of sites.
 """
-struct FermionicSpinInversion{T_z<:Integer,T_N<:Integer} <: AbstractSymSpec
-    z::T_z
-    N::T_N
+struct FermionicSpinInversion <: AbstractSymSpec
+    z::Int
+    N::Int
 
-    function FermionicSpinInversion(z::T_z, N::T_N) where {T_z,T_N}
-        (z == T_z(-1) || z == T_z(1)) || throw(ArgumentError("z must be -1 or 1, got $z"))
+    function FermionicSpinInversion(z::Integer, N::Integer)
+        (z == -1 || z == 1) || throw(ArgumentError("z must be -1 or 1, got $z"))
 
-        return new{T_z,T_N}(z, N)
+        return new(z, N)
     end
 end
 
 """
     sym(
-        ss::SymBasis.SymGroups.FermionicSpinInversion{T_z,T_N},
-        dofo::SymBasis.DoFObjects.DoFObject{B,T_ldof,T,Ti}
-    ) where {B,T_ldof,T,Ti,T_z,T_N}
+        ss::SymBasis.SymGroups.FermionicSpinInversion,
+        dofo::SymBasis.DoFObjects.DoFObject
+    )
 
 Create a fermionic spin-inversion symmetry group for the given spin-1/2 spinful fermionic
 DoF-object `dofo`, exchanging spin-up and spin-down at every site.
 """
-function sym(
-    ss::FermionicSpinInversion{T_z,T_N},
-    dofo::DoFObject{B,T_ldof,T,Ti},
-) where {B,T_ldof,T,Ti,T_z,T_N}
+function sym(ss::FermionicSpinInversion, dofo::DoFObject)
     dofo.type == :SpinfulFermion ||
         throw(ArgumentError("expected a SpinfulFermion DoF-object, got $(dofo.type)"))
+    B = base(dofo)
 
     occ_of = Dict(dofo.ldof[d+1] => d for d in 0:(B-1))
     relabel = ntuple(i -> occ_of[sort(-dofo.ldof[i])], B)
@@ -410,7 +377,7 @@ function sym(
     identity_relabel = ntuple(i -> i - 1, B)
     trivial_sign_lut = ntuple(_ -> 1, B)
 
-    sites = 1:ss.N |> collect
+    sites = collect(indextype(dofo), 1:ss.N)
     rₛ = 0:1
 
     Z_sym = SymGroup(

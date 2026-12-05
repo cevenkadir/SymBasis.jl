@@ -1,18 +1,26 @@
 using SymBasis.DoFObjects: DoFObject
 
-# The parameters `B`, `T_s`, `T`, `Ti` and `T_f` are user-facing. `T_c`, `F_c`, `F_a`,
-# `F_p` and `T_fs` are storage-only: they keep the field types concrete and are inferred.
 """
-    SymGroup{B,T_s,T<:Integer,Ti<:Integer,T_f<:Number}
+    AbstractSymmetryGroup
+
+An abstract type for symmetry groups acting on a DoF-object. Its concrete subtypes are
+[`SymBasis.SymGroups.SymGroup`](@ref) and [`SymBasis.SymGroups.CombSymGroup`](@ref).
+"""
+abstract type AbstractSymmetryGroup end
+
+# The parameters `B`, `T_s`, `T` and `Ti` are user-facing. `T_c`, `F_c`, `F_a`, `F_p` and
+# `T_fs` are storage-only: they keep the field types concrete and are inferred.
+"""
+    SymGroup{B,T_s,T<:Integer,Ti<:Integer}
     SymGroup(
         dofo::DoFObject{B,T_s,T,Ti},
         cycles::AbstractVector{<:NamedTuple},
         check::Function,
         apply::Function,
         phase::Function,
-        factors::AbstractVector{T_f},
+        factors::AbstractVector{<:Number},
         N::Integer
-    ) where {B,T_s,T<:Integer,Ti<:Integer,T_f<:Number}
+    ) where {B,T_s,T<:Integer,Ti<:Integer}
 
 A symmetry group acting on a DoF-object. The symmetry group is defined by its associated
 DoF-object, a set of cycles representing the symmetry operations, functions to check and
@@ -24,7 +32,6 @@ apply these operations, and factors associated with each symmetry cycle.
     DoF-object.
 - `T<:Integer`: The integer storage type of the encoded states.
 - `Ti<:Integer`: The integer type used for site indices.
-- `T_f<:Number`: The element type of `factors`.
 - `T_c`, `F_c`, `F_a`, `F_p`, `T_fs`: The concrete types of the `cycles`, `check`, `apply`,
     `phase` and `factors` fields. They exist only to keep the field types concrete, so that
     field access is inferable and code using a `SymGroup` is specialized. They are inferred
@@ -42,22 +49,22 @@ Each argument is stored in the field of the same name. The fields `cycles`, `che
 - `check::Function`: A function to check the validity of symmetry operations.
 - `apply::Function`: A function to apply the symmetry operations.
 - `phase::Function`: A function to compute the phase of symmetry operations.
-- `factors::AbstractVector{T_f}`: A vector of factors associated with each symmetry cycle.
+- `factors::AbstractVector{<:Number}`: A vector of factors associated with each symmetry cycle.
 - `N::Integer`: The number of sites. Used to check the validity of the symmetry operations.
 
 # Returns
-- `SymGroup{B,T_s,T,Ti,T_f}`: A new `SymGroup` instance initialized with the provided
+- `SymGroup{B,T_s,T,Ti}`: A new `SymGroup` instance initialized with the provided
     parameters.
 
 The constructor checks that the number of cycles matches the number of factors to ensure
 consistency.
 """
 struct SymGroup{
-    B,T_s,T<:Integer,Ti<:Integer,T_f<:Number,
+    B,T_s,T<:Integer,Ti<:Integer,
     T_c<:AbstractVector{<:NamedTuple},
     F_c<:Function,F_a<:Function,F_p<:Function,
-    T_fs<:AbstractVector{T_f},
-}
+    T_fs<:AbstractVector{<:Number},
+} <: AbstractSymmetryGroup
     dofo::DoFObject{B,T_s,T,Ti}
     cycles::T_c
     check::F_c
@@ -72,9 +79,9 @@ struct SymGroup{
         check::Function,
         apply::Function,
         phase::Function,
-        factors::AbstractVector{T_f},
+        factors::AbstractVector{<:Number},
         N::Integer,
-    ) where {B,T_s,T<:Integer,Ti<:Integer,T_f<:Number}
+    ) where {B,T_s,T<:Integer,Ti<:Integer}
         length(cycles) == length(factors) ||
             throw(
                 ArgumentError(
@@ -82,7 +89,7 @@ struct SymGroup{
                 ),
             )
         return new{
-            B,T_s,T,Ti,T_f,
+            B,T_s,T,Ti,
             typeof(cycles),typeof(check),typeof(apply),typeof(phase),typeof(factors),
         }(
             dofo, cycles, check, apply, phase, factors, Int(N)
@@ -91,29 +98,29 @@ struct SymGroup{
 end
 
 function SymGroup(
-    dofo::DoFObject{B,T_s,T,Ti},
+    dofo::DoFObject,
     cycles::AbstractVector{<:NamedTuple},
     check::Function,
     apply::Function,
-    factors::AbstractVector{T_f},
+    factors::AbstractVector{<:Number},
     N::Integer,
-) where {B,T_s,T<:Integer,Ti<:Integer,T_f<:Number}
+)
     return SymGroup(dofo, cycles, check, apply, phase_unity, factors, N)
 end
 
-# The parameters `B`, `T_s`, `T`, `Ti` and `T_f` are user-facing. `T_c`, `F_c`, `F_a`,
-# `F_p` and `T_fs` are storage-only: they keep the field types concrete and are inferred.
+# The parameters `B`, `T_s`, `T` and `Ti` are user-facing. `T_c`, `F_c`, `F_a`, `F_p` and
+# `T_fs` are storage-only: they keep the field types concrete and are inferred.
 """
-    CombSymGroup{B,T_s,T<:Integer,Ti<:Integer,T_f<:Number}
+    CombSymGroup{B,T_s,T<:Integer,Ti<:Integer}
     CombSymGroup(
         dofo::DoFObject{B,T_s,T,Ti},
         cycles::AbstractArray{<:Tuple{Vararg{NamedTuple}}},
         check::Tuple{Vararg{Function}},
         apply::Tuple{Vararg{Function}},
         phase::Tuple{Vararg{Function}},
-        factors::AbstractArray{T_f},
+        factors::AbstractArray{<:Number},
         N::Integer
-    ) where {B,T_s,T<:Integer,Ti<:Integer,T_f<:Number}
+    ) where {B,T_s,T<:Integer,Ti<:Integer}
 
 A combined symmetry group formed by the composition of multiple symmetry groups acting on
 the same DoF-object. This structure allows for the representation of more complex symmetry
@@ -130,7 +137,6 @@ layout (array of vectors of named tuples, and vectors of functions) and converts
     DoF-object.
 - `T<:Integer`: The integer storage type of the encoded states.
 - `Ti<:Integer`: The integer type used for site indices.
-- `T_f<:Number`: The element type of `factors`.
 - `T_c`, `F_c`, `F_a`, `F_p`, `T_fs`: The concrete types of the `cycles`, `check`, `apply`,
     `phase` and `factors` fields. They exist only to keep the field types concrete, so that
     field access is inferable and the per-dimension tuple types are known to the compiler.
@@ -151,7 +157,7 @@ Each argument is stored in the field of the same name. The fields `cycles`, `che
     operations.
 - `phase::Tuple{Vararg{Function}}`: A tuple of functions to compute phase factors for
     each set of symmetry operations.
-- `factors::AbstractArray{T_f}`: An array of factors associated with each combined symmetry
+- `factors::AbstractArray{<:Number}`: An array of factors associated with each combined symmetry
     cycle.
 - `N::Integer`: The number of sites. Used to check the validity of the symmetry operations.
 
@@ -161,20 +167,20 @@ A legacy outer constructor also accepts the array-of-vectors/vector-of-functions
 above.
 
 # Returns
-- `CombSymGroup{B,T_s,T,Ti,T_f}`: A new `CombSymGroup` instance initialized with the
+- `CombSymGroup{B,T_s,T,Ti}`: A new `CombSymGroup` instance initialized with the
     provided parameters.
 
 The constructor checks that the size of cycles matches the size of factors and that the
 number of dimensions matches the number of check and apply functions to ensure consistency.
 """
 struct CombSymGroup{
-    B,T_s,T<:Integer,Ti<:Integer,T_f<:Number,
+    B,T_s,T<:Integer,Ti<:Integer,
     T_c<:AbstractArray{<:Tuple{Vararg{NamedTuple}}},
     F_c<:Tuple{Vararg{Function}},
     F_a<:Tuple{Vararg{Function}},
     F_p<:Tuple{Vararg{Function}},
-    T_fs<:AbstractArray{T_f},
-}
+    T_fs<:AbstractArray{<:Number},
+} <: AbstractSymmetryGroup
     dofo::DoFObject{B,T_s,T,Ti}
     cycles::T_c
     check::F_c
@@ -188,9 +194,9 @@ struct CombSymGroup{
         check::Tuple{Vararg{Function}},
         apply::Tuple{Vararg{Function}},
         phase::Tuple{Vararg{Function}},
-        factors::AbstractArray{T_f},
+        factors::AbstractArray{<:Number},
         N::Integer,
-    ) where {B,T_s,T<:Integer,Ti<:Integer,T_f<:Number}
+    ) where {B,T_s,T<:Integer,Ti<:Integer}
         size(cycles) == size(factors) ||
             throw(
                 ArgumentError(
@@ -216,7 +222,7 @@ struct CombSymGroup{
                 ),
             )
         return new{
-            B,T_s,T,Ti,T_f,
+            B,T_s,T,Ti,
             typeof(cycles),typeof(check),typeof(apply),typeof(phase),typeof(factors),
         }(
             dofo, cycles, check, apply, phase, factors, Int(N)
@@ -228,39 +234,39 @@ end
 # vectors of functions. Converted to the tuple-based layout, which keeps the per-dimension
 # types known to the compiler.
 function CombSymGroup(
-    dofo::DoFObject{B,T_s,T,Ti},
+    dofo::DoFObject,
     cycles::AbstractArray{<:AbstractVector{<:NamedTuple}},
     check::Union{AbstractVector{<:Function},Tuple{Vararg{Function}}},
     apply::Union{AbstractVector{<:Function},Tuple{Vararg{Function}}},
     phase::Union{AbstractVector{<:Function},Tuple{Vararg{Function}}},
-    factors::AbstractArray{T_f},
+    factors::AbstractArray{<:Number},
     N::Integer,
-) where {B,T_s,T<:Integer,Ti<:Integer,T_f<:Number}
+)
     return CombSymGroup(
         dofo, map(c -> (c...,), cycles), (check...,), (apply...,), (phase...,), factors, N
     )
 end
 
 function CombSymGroup(
-    dofo::DoFObject{B,T_s,T,Ti},
+    dofo::DoFObject,
     cycles::AbstractArray{<:Tuple{Vararg{NamedTuple}}},
     check::Union{AbstractVector{<:Function},Tuple{Vararg{Function}}},
     apply::Union{AbstractVector{<:Function},Tuple{Vararg{Function}}},
     phase::Union{AbstractVector{<:Function},Tuple{Vararg{Function}}},
-    factors::AbstractArray{T_f},
+    factors::AbstractArray{<:Number},
     N::Integer,
-) where {B,T_s,T<:Integer,Ti<:Integer,T_f<:Number}
+)
     return CombSymGroup(dofo, cycles, (check...,), (apply...,), (phase...,), factors, N)
 end
 
 function CombSymGroup(
-    dofo::DoFObject{B,T_s,T,Ti},
+    dofo::DoFObject,
     cycles::AbstractArray{<:Union{AbstractVector{<:NamedTuple},Tuple{Vararg{NamedTuple}}}},
     check::Union{AbstractVector{<:Function},Tuple{Vararg{Function}}},
     apply::Union{AbstractVector{<:Function},Tuple{Vararg{Function}}},
-    factors::AbstractArray{T_f},
+    factors::AbstractArray{<:Number},
     N::Integer,
-) where {B,T_s,T<:Integer,Ti<:Integer,T_f<:Number}
+)
     return CombSymGroup(
         dofo,
         cycles,
@@ -275,7 +281,7 @@ end
 # Apply every dimension's element without computing any phase. Used by `representative`,
 # which discards the phase of all but the winning cycle, so evaluating it during the scan
 # is pure waste — for fermionic groups it was ~90% of the call.
-@inline _apply_all(applys::Tuple{}, cycle::Tuple{}, state) = state
+@inline _apply_all(::Tuple{}, ::Tuple{}, state) = state
 @inline function _apply_all(applys::Tuple, cycle::Tuple, state)
     return _apply_all(
         Base.tail(applys),
@@ -284,7 +290,7 @@ end
     )
 end
 
-@inline _apply_phase_all(applys::Tuple{}, phases::Tuple{}, cycle::Tuple{}, state, ph) =
+@inline _apply_phase_all(::Tuple{}, ::Tuple{}, ::Tuple{}, state, ph) =
     (state, ph)
 @inline function _apply_phase_all(applys::Tuple, phases::Tuple, cycle::Tuple, state, ph)
     phᵢ = first(phases)(first(cycle), state)
@@ -318,8 +324,8 @@ function _print_kv(io::IO, key::AbstractString, val; indent::Int=2)
     return nothing
 end
 
-function Base.summary(g::SymGroup{B,T_s,T,Ti,T_f}) where {B,T_s,T,Ti,T_f}
-    "SymGroup{$(B),$(T_s),$(T),$(Ti),$(T_f)} with $(length(g.cycles)) cycle(s)"
+function Base.summary(g::SymGroup{B,T_s,T,Ti}) where {B,T_s,T,Ti}
+    "SymGroup{$(B),$(T_s),$(T),$(Ti),$(eltype(g.factors))} with $(length(g.cycles)) cycle(s)"
 end
 
 function Base.show(io::IO, g::SymGroup)
@@ -345,13 +351,8 @@ function Base.show(io::IO, g::SymGroup)
     return nothing
 end
 
-function Base.show(io::IO, ::MIME"text/plain", g::SymGroup)
-    show(io, g)
-    return nothing
-end
-
-function Base.summary(g::CombSymGroup{B,T_s,T,Ti,T_f}) where {B,T_s,T,Ti,T_f}
-    "CombSymGroup{$(B),$(T_s),$(T),$(Ti),$(T_f)} " *
+function Base.summary(g::CombSymGroup{B,T_s,T,Ti}) where {B,T_s,T,Ti}
+    "CombSymGroup{$(B),$(T_s),$(T),$(Ti),$(eltype(g.factors))} " *
     "with size of cycles = $(size(g.cycles))"
 end
 
@@ -382,166 +383,54 @@ function Base.show(io::IO, g::CombSymGroup)
     return nothing
 end
 
-function Base.show(io::IO, ::MIME"text/plain", g::CombSymGroup)
+function Base.show(io::IO, ::MIME"text/plain", g::AbstractSymmetryGroup)
     show(io, g)
     return nothing
 end
 
 # Per-dimension data of a `SymGroup`/`CombSymGroup`, normalized to the tuple-per-dimension
 # shape `∘` composes: a `SymGroup`'s single cycle/check/apply/phase becomes a 1-tuple, so
-# `_compose` below can concatenate either operand identically instead of each `∘` method
-# hand-flattening its own combination of plain values and tuples.
+# `_compose` below can concatenate either operand identically.
 function _normalize(sg::SymGroup)
     (map(c -> (c,), sg.cycles), (sg.check,), (sg.apply,), (sg.phase,), sg.factors)
 end
 _normalize(csg::CombSymGroup) = (csg.cycles, csg.check, csg.apply, csg.phase, csg.factors)
 
-# Shared composition core for all four `∘` methods below: concatenate the normalized
-# per-dimension tuples and take the outer product of cycles and factors.
-function _compose(a::Union{SymGroup,CombSymGroup}, b::Union{SymGroup,CombSymGroup}, dofo, N)
+function _compose(a::AbstractSymmetryGroup, b::AbstractSymmetryGroup)
     cyclesₐ, checkₐ, applyₐ, phaseₐ, factorsₐ = _normalize(a)
     cyclesᵦ, checkᵦ, applyᵦ, phaseᵦ, factorsᵦ = _normalize(b)
     return CombSymGroup(
-        dofo,
+        a.dofo,
         map(x -> (x[1]..., x[2]...), Base.product(cyclesₐ, cyclesᵦ)),
         (checkₐ..., checkᵦ...),
         (applyₐ..., applyᵦ...),
         (phaseₐ..., phaseᵦ...),
         map(x -> *(x...), Base.product(factorsₐ, factorsᵦ)),
-        N,
+        a.N,
     )
 end
 
 """
-    ∘(
-        sg1::SymGroup{B,T_s,T,Ti,<:T_f},
-        sg2::SymGroup{B,T_s,T,Ti,<:T_f}
-    ) where {B,T_s,T,Ti,T_f<:Number}
+    ∘(a::AbstractSymmetryGroup, b::AbstractSymmetryGroup)
 
-Composition of two symmetry groups acting on the same DoF-object. The resulting symmetry
-group combines the cycles, check functions, apply functions, and factors of the input
-symmetry groups.
+Composition of two symmetry groups acting on the same DoF-object. Either operand may be a
+[`SymBasis.SymGroups.SymGroup`](@ref) or a [`SymBasis.SymGroups.CombSymGroup`](@ref). The
+resulting symmetry group combines the cycles, check functions, apply functions, and factors
+of the input symmetry groups.
 
 # Arguments
-- `sg1::`[`SymBasis.SymGroups.SymGroup`](@ref)`{B,T_s,T,Ti,<:T_f}`: The first symmetry
-    group.
-- `sg2::`[`SymBasis.SymGroups.SymGroup`](@ref)`{B,T_s,T,Ti,<:T_f}`: The second symmetry
-    group.
+- `a::`[`SymBasis.SymGroups.AbstractSymmetryGroup`](@ref): The first symmetry group.
+- `b::`[`SymBasis.SymGroups.AbstractSymmetryGroup`](@ref): The second symmetry group.
 
 # Returns
-- [`SymBasis.SymGroups.CombSymGroup`](@ref)`{B,T_s,T,Ti,T_f}`: The combined symmetry group.
+- [`SymBasis.SymGroups.CombSymGroup`](@ref): The combined symmetry group.
 """
-function Base.:(∘)(
-    sg1::SymGroup{B,T_s,T,Ti,<:T_f},
-    sg2::SymGroup{B,T_s,T,Ti,<:T_f},
-) where {B,T_s,T,Ti,T_f<:Number}
-    sg1.dofo == sg2.dofo || throw(
+function Base.:(∘)(a::AbstractSymmetryGroup, b::AbstractSymmetryGroup)
+    a.dofo == b.dofo || throw(
         ArgumentError("cannot compose symmetry groups acting on different DoF-objects")
     )
-    sg1.N == sg2.N || throw(
-        ArgumentError(
-            "cannot compose symmetry groups with different N: $(sg1.N) vs $(sg2.N)"
-        ),
+    a.N == b.N || throw(
+        ArgumentError("cannot compose symmetry groups with different N: $(a.N) vs $(b.N)")
     )
-    return _compose(sg1, sg2, sg1.dofo, sg1.N)
-end
-
-"""
-    ∘(
-        csg::CombSymGroup{B,T_s,T,Ti,<:T_f},
-        sg::SymGroup{B,T_s,T,Ti,<:T_f}
-    ) where {B,T_s,T,Ti,T_f<:Number}
-
-Composition of a combined symmetry group with a symmetry group acting on the same
-DoF-object. The resulting symmetry group combines the cycles, check functions, apply
-functions, and factors of the input symmetry groups.
-
-# Arguments
-- `csg::`[`SymBasis.SymGroups.CombSymGroup`](@ref)`{B,T_s,T,Ti,T_f}`: The combined symmetry
-    group.
-- `sg::`[`SymBasis.SymGroups.SymGroup`](@ref)`{B,T_s,T,Ti,T_f}`: The symmetry group.
-
-# Returns
-- [`SymBasis.SymGroups.CombSymGroup`](@ref)`{B,T_s,T,Ti,T_f}`: The combined symmetry group.
-"""
-function Base.:(∘)(
-    csg::CombSymGroup{B,T_s,T,Ti,<:T_f},
-    sg::SymGroup{B,T_s,T,Ti,<:T_f},
-) where {B,T_s,T,Ti,T_f<:Number}
-    csg.dofo == sg.dofo || throw(
-        ArgumentError("cannot compose symmetry groups acting on different DoF-objects")
-    )
-    csg.N == sg.N || throw(
-        ArgumentError(
-            "cannot compose symmetry groups with different N: $(csg.N) vs $(sg.N)"
-        ),
-    )
-    return _compose(csg, sg, csg.dofo, csg.N)
-end
-
-"""
-    ∘(
-        csg::SymGroup{B,T_s,T,Ti,<:T_f},
-        sg::CombSymGroup{B,T_s,T,Ti,<:T_f}
-    ) where {B,T_s,T<:Integer,Ti<:Integer,T_f<:Number}
-
-Composition of a combined symmetry group with a symmetry group acting on the same
-DoF-object. The resulting symmetry group combines the cycles, check functions, apply
-functions, and factors of the input symmetry groups.
-
-# Arguments
-- `csg::`[`SymBasis.SymGroups.SymGroup`](@ref)`{B,T_s,T,Ti,<:T_f}`: The symmetry group.
-- `sg::`[`SymBasis.SymGroups.CombSymGroup`](@ref)`{B,T_s,T,Ti,<:T_f}`: The combined symmetry
-    group.
-
-# Returns
-- [`SymBasis.SymGroups.CombSymGroup`](@ref)`{B,T_s,T,Ti,T_f}`: The combined symmetry group.
-"""
-function Base.:(∘)(
-    sg::SymGroup{B,T_s,T,Ti,<:T_f},
-    csg::CombSymGroup{B,T_s,T,Ti,<:T_f},
-) where {B,T_s,T,Ti,T_f<:Number}
-    csg.dofo == sg.dofo || throw(
-        ArgumentError("cannot compose symmetry groups acting on different DoF-objects")
-    )
-    csg.N == sg.N || throw(
-        ArgumentError(
-            "cannot compose symmetry groups with different N: $(csg.N) vs $(sg.N)"
-        ),
-    )
-    return _compose(sg, csg, csg.dofo, csg.N)
-end
-
-"""
-    ∘(
-        csg1::CombSymGroup{B,T_s,T,Ti,<:T_f},
-        csg2::CombSymGroup{B,T_s,T,Ti,<:T_f}
-    ) where {B,T_s,T<:Integer,Ti<:Integer,T_f<:Number}
-
-Composition of two combined symmetry groups acting on the same DoF-object. The resulting
-symmetry group combines the cycles, check functions, apply functions, and factors of the
-input symmetry groups.
-
-# Arguments
-- `csg1::`[`SymBasis.SymGroups.CombSymGroup`](@ref)`{B,T_s,T,Ti,<:T_f}`: The first combined
-    symmetry group.
-- `csg2::`[`SymBasis.SymGroups.CombSymGroup`](@ref)`{B,T_s,T,Ti,<:T_f}`: The second combined
-    symmetry group.
-
-# Returns
-- [`SymBasis.SymGroups.CombSymGroup`](@ref)`{B,T_s,T,Ti,T_f}`: The combined symmetry group.
-"""
-function Base.:(∘)(
-    csg1::CombSymGroup{B,T_s,T,Ti,<:T_f},
-    csg2::CombSymGroup{B,T_s,T,Ti,<:T_f},
-) where {B,T_s,T,Ti,T_f<:Number}
-    csg1.dofo == csg2.dofo || throw(
-        ArgumentError("cannot compose symmetry groups acting on different DoF-objects")
-    )
-    csg1.N == csg2.N || throw(
-        ArgumentError(
-            "cannot compose symmetry groups with different N: $(csg1.N) vs $(csg2.N)"
-        ),
-    )
-    return _compose(csg1, csg2, csg1.dofo, csg1.N)
+    return _compose(a, b)
 end

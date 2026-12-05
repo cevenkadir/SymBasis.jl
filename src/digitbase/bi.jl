@@ -51,7 +51,7 @@ struct BaseInt{T<:Integer,Ti<:Integer,B}
 end
 
 """
-    Base.copy(b::SymBasis.DigitBase.BaseInt{T,Ti,B}) where {T,Ti,B}
+    Base.copy(b::SymBasis.DigitBase.BaseInt)
 
 Return a copy of the [`SymBasis.DigitBase.BaseInt`](@ref) instance `b`.
 
@@ -64,7 +64,7 @@ Return a copy of the [`SymBasis.DigitBase.BaseInt`](@ref) instance `b`.
 # Returns
 - [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The instance `b`.
 """
-function Base.copy(b::BaseInt{T,Ti,B}) where {T,Ti,B}
+function Base.copy(b::BaseInt)
     return b
 end
 
@@ -98,11 +98,50 @@ function Base.isequal(b1::TB, b2::TB) where {TB<:BaseInt}
     return isequal(b1.value, b2.value)
 end
 
+"""
+    base(b)
+    base(::Type)
+
+Return the base `B` of a [`SymBasis.DigitBase.BaseInt`](@ref) instance or type. Also defined
+for objects built on one, such as a [`SymBasis.DoFObjects.DoFObject`](@ref) or a
+[`SymBasis.Bases.Basis`](@ref).
+
+See also [`valuetype`](@ref), [`indextype`](@ref).
+"""
+base(::Type{<:BaseInt{<:Any,<:Any,B}}) where {B} = B
+base(b::BaseInt) = base(typeof(b))
+
+"""
+    valuetype(b)
+    valuetype(::Type)
+
+Return the integer type `T` storing the value of a [`SymBasis.DigitBase.BaseInt`](@ref)
+instance or type. Also defined for objects built on one, such as a
+[`SymBasis.DoFObjects.DoFObject`](@ref) or a [`SymBasis.Bases.Basis`](@ref).
+
+See also [`base`](@ref), [`indextype`](@ref).
+"""
+valuetype(::Type{<:BaseInt{T}}) where {T} = T
+valuetype(b::BaseInt) = valuetype(typeof(b))
+
+"""
+    indextype(b)
+    indextype(::Type)
+
+Return the integer type `Ti` indexing the digits of a [`SymBasis.DigitBase.BaseInt`](@ref)
+instance or type. Also defined for objects built on one, such as a
+[`SymBasis.DoFObjects.DoFObject`](@ref) or a [`SymBasis.Bases.Basis`](@ref).
+
+See also [`base`](@ref), [`valuetype`](@ref).
+"""
+indextype(::Type{<:BaseInt{<:Any,Ti}}) where {Ti} = Ti
+indextype(b::BaseInt) = indextype(typeof(b))
+
 # Type-identifying salt for `hash(::BaseInt)`.
 const _BASEINT_HASH_SEED = 0xa94b17e60d2c58f3 % UInt
 
-function Base.hash(b::BaseInt{T,Ti,B}, h::UInt) where {T,Ti,B}
-    return hash(B, hash(b.value, h + _BASEINT_HASH_SEED))
+function Base.hash(b::BaseInt, h::UInt)
+    return hash(base(b), hash(b.value, h + _BASEINT_HASH_SEED))
 end
 
 function Base.length(::BaseInt)
@@ -113,7 +152,7 @@ function Base.iterate(b::BaseInt)
     return (b, nothing)
 end
 
-function Base.iterate(::BaseInt, state)
+function Base.iterate(::BaseInt, ::Any)
     return nothing
 end
 
@@ -123,9 +162,9 @@ end
 
 subscript(i::Integer) = join(Char(0x2080 + d) for d in reverse!(digits(i)))
 
-function base_number_to_string(b::BaseInt{T,Ti,B}; pad::Integer=1) where {T,Ti,B}
-    str = string(b.value; base=B, pad=pad)
-    return "($str)$(subscript(B))"
+function base_number_to_string(b::BaseInt; pad::Integer=1)
+    str = string(b.value; base=base(b), pad=pad)
+    return "($str)$(subscript(base(b)))"
 end
 
 function Base.show(io::IO, b::BaseInt)
@@ -204,10 +243,10 @@ end
 
 # An ordered walk of `n` digits starting at position `start`. Walking from position 1 -- by
 # far the common case -- needs no repositioning at all, so it must not pay for one.
-@inline function _walk_from(b::BaseInt{T,Ti,B}, start::Integer, n::Integer) where {T,Ti,B}
+@inline function _walk_from(b::BaseInt, start::Integer, n::Integer)
     start == 1 && return eachdigit(b, n)
     return eachdigit(
-        BaseInt{T,Ti,B}(_drop_low_digits(b.value, Val(B), Int(start) - 1)), n
+        typeof(b)(_drop_low_digits(b.value, Val(base(b)), Int(start) - 1)), n
     )
 end
 
@@ -241,7 +280,7 @@ function flip(b::BaseInt{T,Ti,B}, pos::Ti) where {T,Ti,B}
 end
 
 """
-    flip(b::SymBasis.DigitBase.BaseInt{T,Ti,B}, pos::AbstractVector{Ti}) where {T,Ti,B}
+    flip(b::SymBasis.DigitBase.BaseInt{<:Any,Ti}, pos::AbstractVector{Ti}) where {Ti}
 
 Flip the digits at the specified positions in the base-`B` representation of the integer
 `b`.
@@ -254,7 +293,7 @@ Flip the digits at the specified positions in the base-`B` representation of the
 - [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: A new [`SymBasis.DigitBase.BaseInt`](@ref)
     instance with the specified digits flipped.
 """
-function flip(b::BaseInt{T,Ti,B}, pos::AbstractVector{Ti}) where {T,Ti,B}
+function flip(b::BaseInt{<:Any,Ti}, pos::AbstractVector{Ti}) where {Ti}
     new_b = b
 
     for posᵢ in pos
@@ -348,7 +387,7 @@ function inc(b::BaseInt{T,Ti,B}, pos::Ti) where {T,Ti,B}
 end
 
 """
-    inc(b::SymBasis.DigitBase.BaseInt{T,Ti,B}, pos::AbstractVector{Ti}) where {T,Ti,B}
+    inc(b::SymBasis.DigitBase.BaseInt{<:Any,Ti}, pos::AbstractVector{Ti}) where {Ti}
 
 Increment the digits at the specified positions in the base-`B` representation of the
 integer `b`.
@@ -361,7 +400,7 @@ integer `b`.
 - [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: A new [`SymBasis.DigitBase.BaseInt`](@ref)
     instance with the specified digits incremented.
 """
-function inc(b::BaseInt{T,Ti,B}, pos::AbstractVector{Ti}) where {T,Ti,B}
+function inc(b::BaseInt{<:Any,Ti}, pos::AbstractVector{Ti}) where {Ti}
     new_b = b
 
     for posᵢ in pos
@@ -420,7 +459,7 @@ function dec(b::BaseInt{T,Ti,B}, pos::Ti) where {T,Ti,B}
 end
 
 """
-    dec(b::SymBasis.DigitBase.BaseInt{T,Ti,B}, pos::AbstractVector{Ti}) where {T,Ti,B}
+    dec(b::SymBasis.DigitBase.BaseInt{<:Any,Ti}, pos::AbstractVector{Ti}) where {Ti}
 
 Decrement the digits at the specified positions in the base-`B` representation of the
 integer `b`.
@@ -433,7 +472,7 @@ integer `b`.
 - [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: A new [`SymBasis.DigitBase.BaseInt`](@ref)
     instance with the specified digits decremented.
 """
-function dec(b::BaseInt{T,Ti,B}, pos::AbstractVector{Ti}) where {T,Ti,B}
+function dec(b::BaseInt{<:Any,Ti}, pos::AbstractVector{Ti}) where {Ti}
     new_b = b
 
     for posᵢ in pos
@@ -593,10 +632,10 @@ end
 
 """
     permute(
-        b::SymBasis.DigitBase.BaseInt{T,Ti,B},
+        b::SymBasis.DigitBase.BaseInt{<:Any,Ti},
         pos::AbstractVector{Ti},
         perm::AbstractVector{<:Integer}
-    ) where {T,Ti,B}
+    ) where {Ti}
 
 Permute the digits at the specified positions in the base-`B` representation of the integer
 `b` according to the permutation vector `perm`.
@@ -620,10 +659,10 @@ than their positions.
 - `OverflowError`: If a permuted digit makes the value exceed `typemax(T)`.
 """
 function permute(
-    b::BaseInt{T,Ti,B},
+    b::BaseInt{<:Any,Ti},
     pos::AbstractVector{Ti},
     perm::AbstractVector{<:Integer},
-) where {T,Ti,B}
+) where {Ti}
     new_b = b
 
     for posᵢ in pos
@@ -634,7 +673,7 @@ function permute(
 end
 
 """
-    Base.read(b::SymBasis.DigitBase.BaseInt{T,Ti,B}, pos::Ti) where {T,Ti,B}
+    Base.read(b::SymBasis.DigitBase.BaseInt{<:Any,Ti,B}, pos::Ti) where {Ti,B}
 
 Read the digit at position `pos` in the base-`B` representation of the integer `b`.
 
@@ -646,7 +685,7 @@ Read the digit at position `pos` in the base-`B` representation of the integer `
 - `T`: The digit at the specified position, as the same integer type used to store `b`'s
     value.
 """
-function Base.read(b::BaseInt{T,Ti,B}, pos::Ti) where {T,Ti,B}
+function Base.read(b::BaseInt{<:Any,Ti,B}, pos::Ti) where {Ti,B}
     pos >= 1 || throw(ArgumentError("position must be ≥ 1 (1‑based indexing)"))
     B >= 2 || throw(ArgumentError("base must be ≥ 2, got $B"))
 
@@ -655,7 +694,7 @@ function Base.read(b::BaseInt{T,Ti,B}, pos::Ti) where {T,Ti,B}
 end
 
 """
-    Base.read(b::SymBasis.DigitBase.BaseInt{T,Ti,2}, pos::Ti) where {T,Ti}
+    Base.read(b::SymBasis.DigitBase.BaseInt{<:Any,Ti,2}, pos::Ti) where {Ti}
 
 Read the bit at position `pos` in the base-2 representation of the integer `b`. This is an
 optimized specialization for base-2, using bitwise shifts.
@@ -668,14 +707,14 @@ optimized specialization for base-2, using bitwise shifts.
 - `T`: The bit at the specified position, as the same integer type used to store `b`'s
     value.
 """
-function Base.read(b::BaseInt{T,Ti,2}, pos::Ti) where {T,Ti}
+function Base.read(b::BaseInt{<:Any,Ti,2}, pos::Ti) where {Ti}
     pos >= 1 || throw(ArgumentError("position must be ≥ 1 (1‑based indexing)"))
 
     return (b.value >> (pos - 1)) % 2
 end
 
 """
-    Base.read(b::SymBasis.DigitBase.BaseInt{T,Ti,B}, pos::AbstractVector{Ti}) where {T,Ti,B}
+    Base.read(b::SymBasis.DigitBase.BaseInt{<:Any,Ti}, pos::AbstractVector{Ti}) where {Ti}
 
 Read the digits at the specified positions in the base-`B` representation of the integer
 `b`.
@@ -688,14 +727,14 @@ Read the digits at the specified positions in the base-`B` representation of the
 - `Vector{T}`: The digits at the specified positions, as the same integer type used to
     store `b`'s value.
 """
-function Base.read(b::BaseInt{T,Ti,B}, pos::AbstractVector{Ti}) where {T,Ti,B}
+function Base.read(b::BaseInt{<:Any,Ti}, pos::AbstractVector{Ti}) where {Ti}
     return map(pos) do posᵢ
         read(b, posᵢ)
     end
 end
 
 """
-    Base.read(b::SymBasis.DigitBase.BaseInt{T,Ti,B}, pos::AbstractUnitRange{Ti}) where {T,Ti,B}
+    Base.read(b::SymBasis.DigitBase.BaseInt{<:Any,Ti}, pos::AbstractUnitRange{Ti}) where {Ti}
 
 Read the digits over a contiguous range of positions in the base-`B` representation of the
 integer `b`.
@@ -713,7 +752,7 @@ position.
 # Returns
 - `Vector{T}`: The digits at the specified positions, in order.
 """
-function Base.read(b::BaseInt{T,Ti,B}, pos::AbstractUnitRange{Ti}) where {T,Ti,B}
+function Base.read(b::BaseInt{<:Any,Ti}, pos::AbstractUnitRange{Ti}) where {Ti}
     # Match the element type of the per-position method exactly -- integer promotion in the
     # scalar `read` can widen the digit past `T` for a narrow `T`, and base 2 has its own
     # specialization. Asking the same dispatch is the only reliable source; the call itself
@@ -732,7 +771,7 @@ function Base.read(b::BaseInt{T,Ti,B}, pos::AbstractUnitRange{Ti}) where {T,Ti,B
 end
 
 """
-    DigitIterator{T,Ti,B}
+    DigitIterator{T,B}
 
 Iterator over the low-order digits of a [`SymBasis.DigitBase.BaseInt`](@ref), returned by
 [`eachdigit`](@ref).
@@ -741,13 +780,13 @@ Iterator over the low-order digits of a [`SymBasis.DigitBase.BaseInt`](@ref), re
 - `value::T`: The value whose digits are iterated.
 - `n::Int`: The number of digits to produce (LSD-first, zero-padded).
 """
-struct DigitIterator{T<:Integer,Ti<:Integer,B}
+struct DigitIterator{T<:Integer,B}
     value::T
     n::Int
 end
 
 """
-    eachdigit(b::SymBasis.DigitBase.BaseInt{T,Ti,B}, n::Integer) where {T,Ti,B}
+    eachdigit(b::SymBasis.DigitBase.BaseInt, n::Integer)
 
 Iterate the first `n` digits of `b` in base `B`, least-significant digit first, padding
 with zeros once the value is exhausted.
@@ -767,7 +806,7 @@ running value here is a serial dependency). Use whichever reads more clearly the
 - `n::Integer`: The number of digits to produce.
 
 # Returns
-- [`SymBasis.DigitBase.DigitIterator`](@ref)`{T,Ti,B}`: An iterator yielding `n` digits of
+- [`SymBasis.DigitBase.DigitIterator`](@ref)`{T,B}`: An iterator yielding `n` digits of
     type `T`, least-significant first.
 
 # Examples
@@ -783,9 +822,9 @@ julia> collect(eachdigit(BaseInt(UInt(0b1011); base=2), 5))
  0x0000000000000000
 ```
 """
-function eachdigit(b::BaseInt{T,Ti,B}, n::Integer) where {T,Ti,B}
+function eachdigit(b::BaseInt, n::Integer)
     n >= 0 || throw(ArgumentError("number of digits must be non-negative, got $n"))
-    return DigitIterator{T,Ti,B}(b.value, Int(n))
+    return DigitIterator{valuetype(b),base(b)}(b.value, Int(n))
 end
 
 Base.length(it::DigitIterator) = it.n
@@ -794,8 +833,8 @@ Base.IteratorSize(::Type{<:DigitIterator}) = Base.HasLength()
 Base.IteratorEltype(::Type{<:DigitIterator}) = Base.HasEltype()
 
 function Base.iterate(
-    it::DigitIterator{T,Ti,B}, state::Tuple{Int,T}=(1, it.value)
-) where {T,Ti,B}
+    it::DigitIterator{T,B}, state::Tuple{Int,T}=(1, it.value)
+) where {T,B}
     i, v = state
     i > it.n && return nothing
     return (v % T(B), (i + 1, v ÷ T(B)))
@@ -839,10 +878,10 @@ end
 
 """
     Base.write(
-        b::SymBasis.DigitBase.BaseInt{T,Ti,B},
+        b::SymBasis.DigitBase.BaseInt{<:Any,Ti},
         pos::AbstractVector{Ti},
         d::AbstractVector{<:Integer}
-    ) where {T,Ti,B}
+    ) where {Ti}
 
 Write the digits `d` at the specified positions in the base-`B` representation of the
 integer `b`.
@@ -857,10 +896,10 @@ integer `b`.
     instance with the specified digits written.
 """
 function Base.write(
-    b::BaseInt{T,Ti,B},
+    b::BaseInt{<:Any,Ti},
     pos::AbstractVector{Ti},
     d::AbstractVector{<:Integer},
-) where {T,Ti,B}
+) where {Ti}
     new_b = b
 
     for i in eachindex(pos)
@@ -872,10 +911,10 @@ end
 
 """
     Base.count(
-        b::SymBasis.DigitBase.BaseInt{T,Ti,B},
+        b::SymBasis.DigitBase.BaseInt{<:Any,Ti,B},
         pos::AbstractVector{Ti},
         d::Integer
-    ) where {T,Ti,B}
+    ) where {Ti,B}
 
 Count the occurrences of the digit `d` at the specified positions in the base-`B`
 representation of the integer `b`.
@@ -888,7 +927,9 @@ representation of the integer `b`.
 # Returns
 - `Int`: The count of occurrences of the digit `d` at the specified positions.
 """
-function Base.count(b::BaseInt{T,Ti,B}, pos::AbstractVector{Ti}, d::Integer) where {T,Ti,B}
+function Base.count(
+    b::BaseInt{<:Any,Ti,B}, pos::AbstractVector{Ti}, d::Integer
+) where {Ti,B}
     0 ≤ d < B || throw(ArgumentError("digit must satisfy 0 ≤ d < B, got $d"))
 
     @boundscheck any(p -> p < 1, pos) &&
@@ -903,10 +944,10 @@ end
 
 """
     Base.count(
-        b::SymBasis.DigitBase.BaseInt{T,Ti,B},
+        b::SymBasis.DigitBase.BaseInt{<:Any,Ti,B},
         pos::AbstractUnitRange{Ti},
         d::Integer
-    ) where {T,Ti,B}
+    ) where {Ti,B}
 
 Count the occurrences of the digit `d` over a contiguous range of positions in the base-`B`
 representation of the integer `b`.
@@ -924,10 +965,10 @@ faster when `B` is not a power of two.
 - `Int`: The count of occurrences of the digit `d` at the specified positions.
 """
 function Base.count(
-    b::BaseInt{T,Ti,B},
+    b::BaseInt{<:Any,Ti,B},
     pos::AbstractUnitRange{Ti},
     d::Integer,
-) where {T,Ti,B}
+) where {Ti,B}
     0 ≤ d < B || throw(ArgumentError("digit must satisfy 0 ≤ d < B, got $d"))
     isempty(pos) && return 0
 
@@ -943,10 +984,10 @@ end
 
 """
     Base.count(
-        b::SymBasis.DigitBase.BaseInt{T,Ti,B},
+        b::SymBasis.DigitBase.BaseInt{<:Any,Ti},
         pos::AbstractVector{Ti},
         d::AbstractVector{<:Integer}
-    ) where {T,Ti,B}
+    ) where {Ti}
 
 Count the occurrences of each digit in `d` at the specified positions in the base-`B`
 representation of the integer `b`.
@@ -960,10 +1001,10 @@ representation of the integer `b`.
 - `Vector{Int}`: A vector containing the counts of occurrences for each digit in `d`.
 """
 function Base.count(
-    b::BaseInt{T,Ti,B},
+    b::BaseInt{<:Any,Ti},
     pos::AbstractVector{Ti},
     d::AbstractVector{<:Integer},
-) where {T,Ti,B}
+) where {Ti}
     return map(d) do dᵢ
         count(b, pos, dᵢ)
     end

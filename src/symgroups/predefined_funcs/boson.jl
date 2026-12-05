@@ -1,41 +1,35 @@
 using SymBasis.Miscs: combos_boson_sum
 
 """
-    TotalBosonicNumber{T_b<:Integer,T_N<:Integer} <: SymBasis.SymGroups.AbstractSymSpec
+    TotalBosonicNumber <: SymBasis.SymGroups.AbstractSymSpec
 
 A concrete subtype of [`SymBasis.SymGroups.AbstractSymSpec`](@ref) representing a bosonic
-particle number conservation specification. The type parameter `T_b` represents the target
-total particle number quantum number, while `T_N` represents the number of sites.
+particle number conservation specification.
 
 # Constructor Arguments
-- `n_particles::T_b`: The target total particle number quantum number.
-- `N::T_N`: The number of sites.
+- `n_particles::Integer`: The target total particle number quantum number.
+- `N::Integer`: The number of sites.
 
 # Returns
 - [`SymBasis.SymGroups.TotalBosonicNumber`](@ref): An instance of
     `TotalBosonicNumber` with the number of particles converted to an
     integer.
 """
-struct TotalBosonicNumber{T_b<:Integer,T_N<:Integer} <: AbstractSymSpec
-    n_particles::T_b
-    N::T_N
+struct TotalBosonicNumber <: AbstractSymSpec
+    n_particles::Int
+    N::Int
 
-    function TotalBosonicNumber(
-        n_particles::T_b, N::T_N
-    ) where {T_b,T_N}
+    function TotalBosonicNumber(n_particles::Integer, N::Integer)
         n_particles >= 0 || throw(
             ArgumentError("Number of particles must be non-negative, got $n_particles")
         )
 
-        return new{T_b,T_N}(n_particles, N)
+        return new(n_particles, N)
     end
 end
 
 """
-    sym(
-        ss::TotalBosonicNumber{T_b,T_N},
-        dofo::DoFObject{B,T_b,T,Ti}
-    ) where {B,T_b,T,Ti,T_N}
+    sym(ss::TotalBosonicNumber, dofo::DoFObject{B}) where {B}
 
 Create a symmetry group for particle conservation for the given bosonic DoF-object `dofo`,
 and target total particle number specification `ss`.
@@ -47,18 +41,14 @@ A given total particle number is usually reachable through several digit-count s
 of signatures; with a single signature the plain `N0`, …, `N(B-1)` cycle is kept.
 
 # Arguments
-- `ss::TotalBosonicNumber{T_b,T_N}`: The particle number conservation specification,
-    containing the target total particle number quantum number and the number of sites.
-- `dofo::DoFObject{B,T_b,T,Ti}`: The bosonic DoF-object for which to create the symmetry
-    group.
+- `ss::TotalBosonicNumber`: The particle number conservation specification, containing the
+    target total particle number quantum number and the number of sites.
+- `dofo::DoFObject{B}`: The bosonic DoF-object for which to create the symmetry group.
 
 # Returns
 - [`SymBasis.SymGroups.SymGroup`](@ref): The symmetry group for particle conservation.
 """
-function sym(
-    ss::TotalBosonicNumber{T_b,T_N},
-    dofo::DoFObject{B,T_b,T,Ti},
-) where {B,T_b,T,Ti,T_N}
+function sym(ss::TotalBosonicNumber, dofo::DoFObject{B}) where {B}
     dofo.type == :Boson ||
         throw(ArgumentError("expected a Boson DoF-object, got $(dofo.type)"))
 

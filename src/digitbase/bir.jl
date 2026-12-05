@@ -29,11 +29,13 @@ function Base.show(io::IO, r::BaseIntRange)
     return nothing
 end
 
-function Base.:(:)(first::TB, last::TB) where {T,Ti,B,TB<:BaseInt{T,Ti,B}}
+function Base.:(:)(first::BaseInt{T,Ti,B}, last::BaseInt{T,Ti,B}) where {T,Ti,B}
     BaseIntRange{T,Ti,B}(first, BaseInt{T,Ti,B}(T(1)), last)
 end
 
-function Base.:(:)(a::TB, s::TB, b::TB) where {T,Ti,B,TB<:BaseInt{T,Ti,B}}
+function Base.:(:)(
+    a::BaseInt{T,Ti,B}, s::BaseInt{T,Ti,B}, b::BaseInt{T,Ti,B}
+) where {T,Ti,B}
     s.value <= 0 && throw(ArgumentError("step must be positive, got $(s.value)"))
 
     # `first.value > last.value` is the canonical empty representation that `length`,
@@ -59,24 +61,21 @@ function Base.length(r::BaseIntRange)
     return Int(n)
 end
 
-function Base.iterate(
-    r::BaseIntRange{T,Ti,B},
-    state::BaseInt{T,Ti,B}=r.first,
-) where {T,Ti,B}
+function Base.iterate(r::BaseIntRange, state::BaseInt=r.first)
     state.value > r.last.value && return nothing
 
-    next_state = BaseInt{T,Ti,B}(state.value + r.step.value)
+    next_state = eltype(r)(state.value + r.step.value)
     return (state, next_state)
 end
 
-function Base.collect(r::BaseIntRange{T,Ti,B}) where {T,Ti,B}
+function Base.collect(r::BaseIntRange)
     len = length(r)
-    out = Vector{BaseInt{T,Ti,B}}(undef, len)
+    out = Vector{eltype(r)}(undef, len)
 
     cur = r.first.value
     step_val = r.step.value
     @inbounds for i in 1:len
-        out[i] = BaseInt{T,Ti,B}(cur)
+        out[i] = eltype(r)(cur)
         cur += step_val
     end
     return out

@@ -1,18 +1,17 @@
 
 using SymBasis.DigitBase: BaseInt, BaseIntRange, base_number_to_string, _max_value
 using SymBasis.SymGroups:
-    SymGroup, CombSymGroup, _apply_all, _apply_phase_all,
+    AbstractSymmetryGroup, SymGroup, CombSymGroup, _apply_all, _apply_phase_all,
     _candidate_states, apply_Ns
-using SymBasis.DoFObjects: DoFObject
+using SymBasis.DoFObjects: DoFObject, bint
+import SymBasis.DigitBase: base, valuetype, indextype
 
-# The parameters `T` and `T_n` are user-facing. `T_states`, `T_norms` and `T_sg` are
-# storage-only: they keep the field types concrete and are inferred by the constructor.
 """
-    Basis{T,T_n<:Number}
+    Basis{T,T_n<:Number,T_sg}
     Basis(
         states::AbstractVector{T},
         norms::AbstractVector{T_n},
-        sg::Union{SymGroup,CombSymGroup,Nothing}=nothing
+        sg::Union{AbstractSymmetryGroup,Nothing}=nothing
     ) where {T,T_n<:Number}
 
 A basis struct consisting of a collection of basis states and their corresponding norms. The
@@ -20,12 +19,12 @@ basis states are represented using [`SymBasis.DigitBase.BaseInt`](@ref), which a
 efficient representation and manipulation of states in different bases.
 
 # Fields
-- `states::T_states`: A vector of basis states, where `T` is the type of the basis
-    states (`T_states <: AbstractVector{T}`).
-- `norms::T_norms`: A vector of norms corresponding to each basis state, where
-    `T_n` is the data type for the norms (`T_norms <: AbstractVector{T_n}`).
+- `states::Vector{T}`: A vector of basis states, where `T` is the type of the basis
+    states.
+- `norms::Vector{T_n}`: A vector of norms corresponding to each basis state, where
+    `T_n` is the data type for the norms.
 - `sg::T_sg`: An optional symmetry group associated with the basis
-    (`T_sg <: Union{SymGroup,CombSymGroup,Nothing}`). It can be either a
+    (`T_sg <: Union{AbstractSymmetryGroup,Nothing}`). It can be either a
     [`SymBasis.SymGroups.SymGroup`](@ref) or a [`SymBasis.SymGroups.CombSymGroup`](@ref), or
     `nothing` if no symmetry group is associated.
 - `sorted::Bool`: Whether `states` is in ascending order, determined once at construction.
@@ -35,15 +34,15 @@ efficient representation and manipulation of states in different bases.
 # Type parameters
 - `T`: The element type of `states`.
 - `T_n<:Number`: The element type of `norms`.
-- `T_states`, `T_norms`, `T_sg`: The concrete types of the `states`, `norms` and `sg`
-    fields. They exist only to keep the field types concrete, so that field access is
-    inferable and code using a `Basis` is specialized. They are inferred by the constructor
-    and are not meant to be chosen by users.
+- `T_sg`: The concrete type of the `sg` field. It exists only to keep the field type
+    concrete, so that field access is inferable and code using a `Basis` is specialized. It
+    is inferred by the constructor and is not meant to be chosen by users.
 
 # Constructor Arguments
 The constructor takes `states::AbstractVector{T}`, `norms::AbstractVector{T_n}` and
-optionally `sg::Union{SymGroup,CombSymGroup,Nothing}`, each stored in the field of the same
-name (see Fields). `sorted` is computed by the constructor.
+optionally `sg::Union{AbstractSymmetryGroup,Nothing}`, each stored in the field of the same
+name (see Fields); `states` and `norms` are converted to `Vector`s. `sorted` is computed by
+the constructor.
 
 # Returns
 - [`SymBasis.Bases.Basis`](@ref)`{T,T_n}`: A new [`SymBasis.Bases.Basis`](@ref) instance
@@ -58,20 +57,15 @@ A `Basis` can be unpacked into its fields, `states, norms = b` or `states, norms
 `for x in b`, `collect(b)` and `length(b)` throw a `MethodError`. Use `length(b.states)` for
 the number of states.
 """
-struct Basis{
-    T,T_n<:Number,
-    T_states<:AbstractVector{T},
-    T_norms<:AbstractVector{T_n},
-    T_sg<:Union{SymGroup,CombSymGroup,Nothing},
-}
-    states::T_states
-    norms::T_norms
+struct Basis{T,T_n<:Number,T_sg<:Union{AbstractSymmetryGroup,Nothing}}
+    states::Vector{T}
+    norms::Vector{T_n}
     sg::T_sg
     sorted::Bool
     function Basis(
         states::AbstractVector{T},
         norms::AbstractVector{T_n},
-        sg::Union{SymGroup,CombSymGroup,Nothing}=nothing,
+        sg::Union{AbstractSymmetryGroup,Nothing}=nothing,
     ) where {T,T_n<:Number}
         length(states) == length(norms) ||
             throw(
@@ -79,11 +73,20 @@ struct Basis{
                     "Length of states and norms must be equal, got $(length(states)) and $(length(norms))"
                 ),
             )
-        return new{T,T_n,typeof(states),typeof(norms),typeof(sg)}(
-            states, norms, sg, issorted(states)
-        )
+        return new{T,T_n,typeof(sg)}(states, norms, sg, issorted(states))
     end
 end
+
+base(b::Basis) = base(eltype(b.states))
+valuetype(b::Basis) = valuetype(eltype(b.states))
+indextype(b::Basis) = indextype(eltype(b.states))
+
+"""
+    normtype(b::Basis)
+
+Return the element type of the norms of the basis `b`.
+"""
+normtype(b::Basis) = eltype(b.norms)
 
 function Base.isequal(b1::Basis{T,T_n}, b2::Basis{T,T_n}) where {T,T_n}
     return isequal(b1.states, b2.states) && isequal(b1.norms, b2.norms) &&
@@ -106,7 +109,7 @@ end
 # and allocation-free without making `Basis` a (misleading) 3-element collection:
 # `for x in b`, `collect(b)` and `length(b)` are deliberately undefined; use `b.states`,
 # `b.norms`, `b.sg`.
-@inline function Base.indexed_iterate(b::Basis, i::Int, state::Int=1)
+@inline function Base.indexed_iterate(b::Basis, i::Int, ::Int=1)
     if i == 1
         return (b.states, 2)
     elseif i == 2
@@ -160,13 +163,13 @@ Check whether `state` is one of the basis states of `b`, using the same fast loo
 """
 Base.in(state::T, b::Basis{T}) where {T} = state_index(b, state) !== nothing
 
-function Base.summary(io::IO, b::Basis{T,T_n}) where {T,T_n}
-    print(io, "Basis{$T,$T_n} with ", length(b.states), " states")
+function Base.summary(io::IO, b::Basis{T}) where {T}
+    print(io, "Basis{$T,$(normtype(b))} with ", length(b.states), " states")
 end
 
-function Base.show(io::IO, b::Basis{T,T_n}) where {T,T_n}
+function Base.show(io::IO, b::Basis{T}) where {T}
     compact = get(io, :compact, false)
-    print(io, "Basis{$T,$T_n}(")
+    print(io, "Basis{$T,$(normtype(b))}(")
     if compact
         print(io, "states=", length(b.states), ", norms=", length(b.norms))
     else
@@ -180,11 +183,9 @@ function Base.show(io::IO, b::Basis{T,T_n}) where {T,T_n}
     return nothing
 end
 
-function Base.show(
-    io::IO, ::MIME"text/plain", b::Basis{T,Tn}
-) where {T,Tn}
+function Base.show(io::IO, ::MIME"text/plain", b::Basis{T}) where {T}
     n = length(b.states)
-    println(io, "Basis{$T,$Tn} with $n state$(n == 1 ? "" : "s")")
+    println(io, "Basis{$T,$(normtype(b))} with $n state$(n == 1 ? "" : "s")")
 
     # shorter indent (2 spaces)
     ind = "  "
@@ -220,17 +221,13 @@ function Base.show(
 end
 
 """
-    basis(
-        dofo::DoFObject{B,T_s,T,Ti},
-        N::Integer;
-        norm_type=Float64
-    ) where {B,T_s,T,Ti}
+    basis(dofo::DoFObject, N::Integer; norm_type::Type=Float64, is_sorted::Bool=false)
 
 Generates the full basis for a DoF-object without symmetry considerations.
 
 # Arguments
-- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_s,T,Ti}`: The DoF-object for which
-    the basis is to be generated.
+- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref): The DoF-object for which the basis is to
+    be generated.
 - `N::Integer`: The number of sites.
 
 # Keyword Arguments
@@ -242,15 +239,9 @@ Generates the full basis for a DoF-object without symmetry considerations.
 # Returns
 - [`SymBasis.Bases.Basis`](@ref): The generated basis.
 """
-function basis(
-    dofo::DoFObject{B,T_s,T,Ti},
-    N::Integer;
-    norm_type::Type=Float64,
-    is_sorted::Bool=false,
-) where {B,T_s,T,Ti}
-    states = collect(
-        BaseInt(T(0); base=B, Ti=Ti):BaseInt(_max_value(T, Val(B), N); base=B, Ti=Ti)
-    )
+function basis(dofo::DoFObject, N::Integer; norm_type::Type=Float64, is_sorted::Bool=false)
+    TB = bint(dofo)
+    states = collect(TB(0):TB(_max_value(valuetype(TB), Val(base(TB)), N)))
     norms = ones(norm_type, length(states))
     # The scan is over an ascending range, so the output is sorted by construction and
     # `is_sorted` needs no extra work.
@@ -334,13 +325,13 @@ end
 end
 
 """
-    _dim_elements(cycles::AbstractArray{TT,D}) where {TT<:Tuple,D}
+    _dim_elements(cycles::AbstractArray{<:Tuple,D}) where {D}
 
 Extract, for each dimension of a `CombSymGroup`'s cycle product, the vector of that
 dimension's distinct symmetry elements. `cycles` is built from `Base.product`, so the
 dim-`i` component of the cycle at CartesianIndex `I` depends only on `I[i]`.
 """
-function _dim_elements(cycles::AbstractArray{TT,D}) where {TT<:Tuple,D}
+function _dim_elements(cycles::AbstractArray{<:Tuple,D}) where {D}
     corner = first(CartesianIndices(cycles)).I
     return ntuple(Val(D)) do i
         [cycles[Base.setindex(corner, k, i)...][i] for k in axes(cycles, i)]
@@ -490,8 +481,8 @@ const _SERIAL_WORK = 1 << 10
 # per chunk otherwise. Either way the chunks are the pieces `Iterators.partition` yields, so
 # `scan` sees a single chunk type and the results are ordered identically.
 function _scan_chunks(
-    scan::F, items, n_cycles::Integer; serial_work::Integer=_SERIAL_WORK
-) where {F}
+    scan, items, n_cycles::Integer; serial_work::Integer=_SERIAL_WORK
+)
     n = length(items)
     nthreads = Threads.nthreads()
     if nthreads == 1 || n * n_cycles < serial_work
@@ -511,12 +502,12 @@ end
 
 function _basis_impl_csg(
     all_bints::Union{BaseIntRange{T,Ti,B},AbstractVector{BaseInt{T,Ti,B}}},
-    csg::CombSymGroup{B,T_s,T,Ti,Ts},
-    dim_elems::DE,
+    csg::CombSymGroup,
+    dim_elems::Tuple,
     F₀::Complex{T_n},
     eps_norm_type::T_n,
-    skip_dim::Val{S},
-) where {T,Ti,B,T_n<:Real,T_s,Ts,DE<:Tuple,S}
+    skip_dim::Val,
+) where {T,Ti,B,T_n<:Real}
     n_cycles = length(csg.cycles)
     checks = csg.check
     applys = csg.apply
@@ -563,13 +554,12 @@ end
 function _basis_impl(
     all_bints::Union{BaseIntRange{T,Ti,B},AbstractVector{BaseInt{T,Ti,B}}},
     n_cycles::Int,
-    sg::Union{SymGroup{B,T_s,T,Ti,Ts},CombSymGroup{B,T_s,T,Ti,Ts}},
+    sg::AbstractSymmetryGroup,
     F₀::Complex{T_n},
     eps_norm_type::T_n,
-    get_temp_state::F,
-    get_phase::G,
-    is_sorted::Bool,
-) where {T,Ti,B,T_n<:Real,T_s,Ts,F,G}
+    get_temp_state,
+    get_phase,
+) where {T,Ti,B,T_n<:Real}
     results = _scan_chunks(all_bints, n_cycles) do chunk
         local_norms = T_n[]
         local_states = BaseInt{T,Ti,B}[]
@@ -633,9 +623,10 @@ end
     basis(
         dofo::DoFObject{B,T_s,T,Ti},
         N::Integer,
-        sg::SymGroup{B,T_s,T,Ti,Ts};
-        norm_type=Float64
-    ) where {T,Ti,B,T_s,T_n<:Real,Ts<:Union{T_n,Complex{T_n}}}
+        sg::SymGroup{B,T_s,T,Ti};
+        norm_type::Type=Float64,
+        is_sorted::Bool=false
+    ) where {T,Ti,B,T_s}
 
 Generates the symmetry-resolved basis for a DoF-object under the action of a symmetry group.
 
@@ -643,7 +634,7 @@ Generates the symmetry-resolved basis for a DoF-object under the action of a sym
 - `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_s,T,Ti}`: The DoF-object for which
     the basis is to be generated.
 - `N::Integer`: The number of sites.
-- `sg::`[`SymBasis.SymGroups.SymGroup`](@ref)`{B,T_s,T,Ti,Ts}`: The symmetry group to be
+- `sg::`[`SymBasis.SymGroups.SymGroup`](@ref)`{B,T_s,T,Ti}`: The symmetry group to be
     resolved.
 
 # Keyword Arguments
@@ -656,12 +647,12 @@ Generates the symmetry-resolved basis for a DoF-object under the action of a sym
 - [`SymBasis.Bases.Basis`](@ref): The generated symmetry-resolved basis.
 """
 function basis(
-    dofo::DoFObject{B,T_s,T,Ti},
+    ::DoFObject{B,T_s,T,Ti},
     N::Integer,
-    sg::SymGroup{B,T_s,T,Ti,Ts};
+    sg::SymGroup{B,T_s,T,Ti};
     norm_type::Type=Float64,
     is_sorted::Bool=false,
-) where {T,Ti,B,T_s,T_n<:Real,Ts<:Union{T_n,Complex{T_n}}}
+) where {T,Ti,B,T_s}
     F₀ = zero(Complex{norm_type})
     eps_norm_type = eps(norm_type)
     c = true
@@ -681,7 +672,7 @@ function basis(
         return _basis_impl(
             all_bints, length(sg.cycles), sg, F₀, eps_norm_type,
             (idx, state₀) -> (true, sg.apply(sg.cycles[idx], state₀)),
-            get_phase, is_sorted,
+            get_phase,
         )
     end
 
@@ -699,7 +690,6 @@ function basis(
         eps_norm_type,
         get_temp_state,
         get_phase,
-        is_sorted,
     )
 end
 
@@ -707,10 +697,10 @@ end
     basis(
         dofo::DoFObject{B,T_s,T,Ti},
         N::Integer,
-        csg::CombSymGroup{B,T_s,T,Ti,Ts};
+        csg::CombSymGroup{B,T_s,T,Ti};
         norm_type::Type=Float64,
         is_sorted::Bool=false
-    ) where {T,Ti,B,T_s,T_n<:Real,Ts<:Union{T_n,Complex{T_n}}}
+    ) where {T,Ti,B,T_s}
 
 Generates the symmetry-resolved basis for a DoF-object under the action of a combined
     symmetry group.
@@ -719,7 +709,7 @@ Generates the symmetry-resolved basis for a DoF-object under the action of a com
 - `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_s,T,Ti}`: The DoF-object for which
     the basis is to be generated.
 - `N::Integer`: The number of sites.
-- `csg::`[`SymBasis.SymGroups.CombSymGroup`](@ref)`{B,T_s,T,Ti,Ts}`: The combined symmetry
+- `csg::`[`SymBasis.SymGroups.CombSymGroup`](@ref)`{B,T_s,T,Ti}`: The combined symmetry
     group to be resolved.
 
 # Keyword Arguments
@@ -732,12 +722,12 @@ Generates the symmetry-resolved basis for a DoF-object under the action of a com
 - [`SymBasis.Bases.Basis`](@ref): The generated symmetry-resolved basis.
 """
 function basis(
-    dofo::DoFObject{B,T_s,T,Ti},
+    ::DoFObject{B,T_s,T,Ti},
     N::Integer,
-    csg::CombSymGroup{B,T_s,T,Ti,Ts};
+    csg::CombSymGroup{B,T_s,T,Ti};
     norm_type::Type=Float64,
     is_sorted::Bool=false,
-) where {T,Ti,B,T_s,T_n<:Real,Ts<:Union{T_n,Complex{T_n}}}
+) where {T,Ti,B,T_s}
     F₀ = zero(Complex{norm_type})
     eps_norm_type = eps(norm_type)
 
@@ -830,9 +820,9 @@ end
 
 function _commutes_pair(
     states, chunk, csg,
-    applyᵢ::Fa, phaseᵢ::Fp, elemsᵢ,
-    applyⱼ::Ga, phaseⱼ::Gp, elemsⱼ,
-) where {Fa,Fp,Ga,Gp}
+    applyᵢ, phaseᵢ, elemsᵢ,
+    applyⱼ, phaseⱼ, elemsⱼ,
+)
     @inbounds for s_idx in chunk
         test_state = states[s_idx]
         for eᵢ in elemsᵢ, eⱼ in elemsⱼ
@@ -884,8 +874,8 @@ is_commutative(::Basis, ::Union{Nothing,SymGroup}) = true
 """
     representative(
         state::SymBasis.DigitBase.BaseInt{T,Ti,B},
-        sg::SymGroup{B,T_s,T,Ti,Ts}
-    ) where {T,Ti,B,T_s,T_n<:Real,Ts<:Union{T_n,Complex{T_n}}}
+        sg::SymGroup{B,<:Any,T,Ti}
+    ) where {T,Ti,B}
 
 Finds the representative state and corresponding factor for a given state under the action
 of a symmetry group.
@@ -893,16 +883,16 @@ of a symmetry group.
 # Arguments
 - `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The state for which the
     representative is to be found.
-- `sg::`[`SymBasis.SymGroups.SymGroup`](@ref)`{B,T_s,T,Ti,Ts}`: The symmetry group.
+- `sg::`[`SymBasis.SymGroups.SymGroup`](@ref)`{B,<:Any,T,Ti}`: The symmetry group.
 
 # Returns
 - `rep_state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The representative state.
-- `rep_fac::Ts`: The corresponding factor associated with the representative state.
+- `rep_fac`: The corresponding factor associated with the representative state.
 """
 function representative(
     state::BaseInt{T,Ti,B},
-    sg::SymGroup{B,T_s,T,Ti,Ts},
-) where {T,Ti,B,T_s,T_n<:Real,Ts<:Union{T_n,Complex{T_n}}}
+    sg::SymGroup{B,<:Any,T,Ti},
+) where {T,Ti,B}
     n_cycles = length(sg.cycles)
 
     id_rep_state = first(eachindex(sg.cycles))
@@ -929,8 +919,8 @@ end
 """
     representative(
         state::SymBasis.DigitBase.BaseInt{T,Ti,B},
-        csg::CombSymGroup{B,T_s,T,Ti,Ts}
-    ) where {T,Ti,B,T_s,T_n<:Real,Ts<:Union{T_n,Complex{T_n}}}
+        csg::CombSymGroup{B,<:Any,T,Ti}
+    ) where {T,Ti,B}
 
 Finds the representative state and corresponding factor for a given state under the action
 of a combined symmetry group.
@@ -938,17 +928,17 @@ of a combined symmetry group.
 # Arguments
 - `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The state for which the
     representative is to be found.
-- `csg::`[`SymBasis.SymGroups.CombSymGroup`](@ref)`{B,T_s,T,Ti,Ts}`: The combined symmetry
+- `csg::`[`SymBasis.SymGroups.CombSymGroup`](@ref)`{B,<:Any,T,Ti}`: The combined symmetry
     group.
 
 # Returns
 - `rep_state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The representative state.
-- `rep_fac::Ts`: The corresponding factor associated with the representative state.
+- `rep_fac`: The corresponding factor associated with the representative state.
 """
 function representative(
     state::BaseInt{T,Ti,B},
-    csg::CombSymGroup{B,T_s,T,Ti,Ts},
-) where {T,Ti,B,T_s,T_n<:Real,Ts<:Union{T_n,Complex{T_n}}}
+    csg::CombSymGroup{B,<:Any,T,Ti},
+) where {T,Ti,B}
     n_cycles = length(csg.cycles)
 
     # Flat scan over the cycle product: unlike `basis`, this is called once per state
@@ -969,7 +959,7 @@ function representative(
     # As in the `SymGroup` method: scan with `apply` alone, then pay for the phase chain
     # once, for the cycle that actually won.
     _, rep_phase = @inbounds _apply_phase_all(
-        csg.apply, csg.phase, csg.cycles[id_rep_state], state, one(Ts)
+        csg.apply, csg.phase, csg.cycles[id_rep_state], state, one(eltype(csg.factors))
     )
     rep_fac = rep_phase * csg.factors[id_rep_state]
 
@@ -977,30 +967,22 @@ function representative(
 end
 
 """
-    representative(
-        state::BaseInt{T,Ti,B},
-        basis::Basis{BaseInt{T,Ti,B},T_n}
-    ) where {T,Ti,B,T_n}
+    representative(state::TB, basis::Basis{TB,<:Any,Ts}) where {TB<:BaseInt,Ts}
 
 Finds the representative state and corresponding factor for a given state under the action
 of the symmetry group associated with the provided basis.
 
 # Arguments
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The state for which the
-    representative is to be found.
-- `basis::`[`SymBasis.Bases.Basis`](@ref)`{BaseInt{T,Ti,B},T_n}`: The basis containing the
-    symmetry group.
+- `state::TB`: The [`SymBasis.DigitBase.BaseInt`](@ref) state for which the representative
+    is to be found.
+- `basis::`[`SymBasis.Bases.Basis`](@ref)`{TB,<:Any,Ts}`: The basis containing the symmetry
+    group.
 
 # Returns
-- `rep_state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The representative state.
+- `rep_state::TB`: The representative state.
 - `rep_fac`: The corresponding factor associated with the representative state.
 """
-function representative(
-    state::BaseInt{T,Ti,B}, basis::Basis{BaseInt{T,Ti,B},T_n}
-) where {T,Ti,B,T_n}
-    # Bind the field once: inference narrows `isa`/`===` checks on locals only, so testing
-    # `basis.sg` and then reading it again left `Nothing` in the union for JET.
-    sg = basis.sg
-    sg === nothing && return state, one(T_n)
-    return representative(state, sg)
+function representative(state::TB, basis::Basis{TB,<:Any,Ts}) where {TB<:BaseInt,Ts}
+    Ts === Nothing && return state, one(normtype(basis))
+    return representative(state, basis.sg)
 end

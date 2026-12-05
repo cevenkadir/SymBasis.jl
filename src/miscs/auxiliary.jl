@@ -5,8 +5,8 @@ using BitPermutations: PermutationBackend
     combos_dof_sum(
         ldof::AbstractVector,
         target,
-        n::T_n
-    ) where {T_n<:Int}
+        n::Int
+    )
 
 Generate all combinations of local degree-of-freedom (DoF) values for `n` sites that sum
 to the specified `target` value. This is the generic form that works for any discrete DoF,
@@ -18,7 +18,7 @@ occupation numbers).
     for spin-1/2, or `[0, 1, 2, 3]` for bosons with max occupancy 3).
 - `target`: The target sum of the local DoF values across all `n` sites. Must be
     comparable to elements of `ldof` under arithmetic (e.g., `Int` or `Rational`).
-- `n::T_n`: The number of sites.
+- `n::Int`: The number of sites.
 
 # Returns
 - `Vector`: A vector of named tuples, each representing a valid combination of DoF
@@ -28,8 +28,8 @@ occupation numbers).
 function combos_dof_sum(
     ldof::AbstractVector,
     target,
-    n::T_n,
-) where {T_n<:Int}
+    n::Int,
+)
     n_ldof = length(ldof)
 
     # Represent everything as Rational for uniform arithmetic.
@@ -42,7 +42,7 @@ function combos_dof_sum(
     targetI = Int(targetR * denom)
 
     configs = Vector{Vector{eltype(ldofR)}}()
-    counts = zeros(T_n, n_ldof)
+    counts = zeros(Int, n_ldof)
 
     function rec(i::Int, remaining::Int, sumval::Int)
         if i == n_ldof
@@ -68,8 +68,8 @@ end
     combos_spin_sum(
         s::T_s,
         target::Union{T_s,Int},
-        n::T_n
-    ) where {T_s<:Rational,T_n<:Int}
+        n::Int
+    ) where {T_s<:Rational}
 
 Generate all combinations of spin projections for `n` spins of size `s` that sum to the
 specified `target` value.
@@ -77,7 +77,7 @@ specified `target` value.
 # Arguments
 - `s::T_s`: The spin size (e.g., `1//2`, `1//1`, `3//2`, etc.).
 - `target::Union{T_s,Int}`: The target sum of spin projections.
-- `n::T_n`: The number of spins.
+- `n::Int`: The number of spins.
 
 # Returns
 - `Vector`: A vector of named tuples, each representing a valid combination of spin
@@ -87,8 +87,8 @@ specified `target` value.
 function combos_spin_sum(
     s::T_s,
     target::Union{T_s,Int},
-    n::T_n,
-) where {T_s<:Rational,T_n<:Int}
+    n::Int,
+) where {T_s<:Rational}
     n_ldof = numerator(2s + 1)
     ldof = ((0:(n_ldof-1)) .- s) |> collect
 
@@ -100,7 +100,7 @@ function combos_spin_sum(
     targetI = Int(numerator(targetR * denominator(s)))  # scale by denom(s)
 
     configs = Vector{Vector{Rational{Int}}}()
-    counts = zeros(T_n, length(S))
+    counts = zeros(Int, length(S))
 
     function rec(i::Int, remaining::Int, sumval::Int)
         if i == length(S)
@@ -127,8 +127,8 @@ end
     combos_boson_sum(
         max_occupancy::Integer,
         target::Integer,
-        n::T_n
-    ) where {T_n<:Int}
+        n::Int
+    )
 
 Generate all combinations of boson occupation numbers for `n` sites with a maximum
 occupancy of `max_occupancy` that sum to the specified `target` total particle number.
@@ -137,7 +137,7 @@ occupancy of `max_occupancy` that sum to the specified `target` total particle n
 - `max_occupancy::Integer`: The maximum number of bosons allowed on a single site
     (e.g., `3` for occupation numbers `0, 1, 2, 3`).
 - `target::Integer`: The target total particle number (sum of all site occupancies).
-- `n::T_n`: The number of sites.
+- `n::Int`: The number of sites.
 
 # Returns
 - `Vector`: A vector of named tuples, each representing a valid combination of site
@@ -147,8 +147,8 @@ occupancy of `max_occupancy` that sum to the specified `target` total particle n
 function combos_boson_sum(
     max_occupancy::Integer,
     target::Integer,
-    n::T_n,
-) where {T_n<:Int}
+    n::Int,
+)
     ldof = collect(0:max_occupancy)
     return combos_dof_sum(ldof, target, n)
 end
@@ -157,8 +157,8 @@ end
     combos_dof_sum_weighted(
         weight_lists::NTuple{K,<:AbstractVector{<:Integer}},
         targets::NTuple{K,<:Integer},
-        n::T_n
-    ) where {K,T_n<:Int}
+        n::Int
+    ) where {K}
 
 Generate all per-digit occupation-count vectors `(N0, N1, …, N(n_ldof-1))` for `n` sites (one
 count per local digit value `0, …, n_ldof-1`) such that `sum(Nj) == n` and, for every
@@ -174,7 +174,7 @@ digits can carry the same total particle count (or the same spin-up/spin-down co
     `n_ldof` (the number of local digit values), giving the contribution of each digit value
     to the `k`-th conserved quantity.
 - `targets::NTuple{K,<:Integer}`: The target value for each of the `K` conserved quantities.
-- `n::T_n`: The number of sites.
+- `n::Int`: The number of sites.
 
 # Returns
 - `Vector`: A vector of named tuples, each with fields `N0, …, N(n_ldof-1), N` (matching the
@@ -183,19 +183,19 @@ digits can carry the same total particle count (or the same spin-up/spin-down co
 function combos_dof_sum_weighted(
     weight_lists::NTuple{K,<:AbstractVector{<:Integer}},
     targets::NTuple{K,<:Integer},
-    n::T_n,
-) where {K,T_n<:Int}
+    n::Int,
+) where {K}
     n_ldof = length(weight_lists[1])
     all(==(n_ldof), length.(weight_lists)) ||
         throw(ArgumentError("all weight lists must have the same length"))
 
     names = NTuple{n_ldof,Symbol}(Symbol("N$j") for j in 0:(n_ldof-1))
-    NT = NamedTuple{names,NTuple{n_ldof,T_n}}
+    NT = NamedTuple{names,NTuple{n_ldof,Int}}
     names_last = (names..., Symbol("N"))
-    NT_last = NamedTuple{names_last,NTuple{n_ldof + 1,T_n}}
+    NT_last = NamedTuple{names_last,NTuple{n_ldof + 1,Int}}
 
     res = Vector{NT_last}()
-    counts = zeros(T_n, n_ldof)
+    counts = zeros(Int, n_ldof)
     targetsI = Int.(targets)
 
     function rec(i::Int, remaining::Int, sums::NTuple{K,Int})
@@ -223,20 +223,20 @@ end
 # Generic helper: builds named-tuple results from a raw list of per-site configs.
 function _configs_to_namedtuples(
     ldof::AbstractVector,
-    n::T_n,
+    n::Int,
     configs::Vector{<:AbstractVector},
-) where {T_n<:Int}
+)
     n_ldof = length(ldof)
 
     names = NTuple{n_ldof,Symbol}(Symbol("N$j") for j in 0:(n_ldof-1))
-    NT = NamedTuple{names,NTuple{n_ldof,T_n}}
+    NT = NamedTuple{names,NTuple{n_ldof,Int}}
     names_last = (names..., Symbol("N"))
-    NT_last = NamedTuple{names_last,NTuple{n_ldof + 1,T_n}}
+    NT_last = NamedTuple{names_last,NTuple{n_ldof + 1,Int}}
 
     seen = Set{NT_last}()
     res = Vector{NT_last}()
     for config in configs
-        counts = NT(ntuple(j -> T_n(count(==(ldof[j]), config)), n_ldof))
+        counts = NT(ntuple(j -> count(==(ldof[j]), config), n_ldof))
         nt = merge(counts, (; N=n))
         nt ∉ seen && (push!(seen, nt); push!(res, nt))
     end
@@ -356,7 +356,7 @@ Compute a default relative tolerance based on the types of `x` and `y` and the p
     Otherwise, returns the maximum of the default relative tolerances for the real parts of types `T` and `S`.
 """
 function rtoldefault(
-    x::Union{T,Type{T}}, y::Union{S,Type{S}}, atol::Real
+    ::Union{T,Type{T}}, ::Union{S,Type{S}}, atol::Real
 ) where {T<:Number,S<:Number}
     rtol = max(rtoldefault(real(T)), rtoldefault(real(S)))
     return atol > 0 ? zero(rtol) : rtol

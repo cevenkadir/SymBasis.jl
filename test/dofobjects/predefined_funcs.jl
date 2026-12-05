@@ -19,21 +19,18 @@ using SymBasis
         @test typeof(dofo3) == DoFObject{4,Rational{Int64},Int16,Int16}
     end
 
-    @testset "Boson construction (UInt auto-sizing)" begin
-        # max_occupancy=3 ≤ 255 → UInt8
+    @testset "Boson construction" begin
         b1 = Boson(3)
-        @test typeof(b1) == Boson{UInt8,UInt64,Int64}
-        @test b1.max_occupancy === UInt8(3)
+        @test b1.max_occupancy === 3
+        @test (b1.T, b1.Ti) == (UInt64, Int64)
 
-        # max_occupancy=256 > 255 → UInt16
-        b2 = Boson(256)
-        @test typeof(b2) == Boson{UInt16,UInt64,Int64}
-        @test b2.max_occupancy === UInt16(256)
+        b2 = Boson(UInt16(256))
+        @test b2.max_occupancy === 256
 
         # custom T and Ti
         b3 = Boson(3; T=UInt32, Ti=Int32)
-        @test typeof(b3) == Boson{UInt8,UInt32,Int32}
-        @test b3.max_occupancy === UInt8(3)
+        @test b3.max_occupancy === 3
+        @test (b3.T, b3.Ti) == (UInt32, Int32)
     end
 
     @testset "dof_object of :Boson for DoFObject" begin
@@ -55,10 +52,10 @@ using SymBasis
 
     @testset "SpinlessFermion construction and dof_object" begin
         sf1 = SpinlessFermion()
-        @test typeof(sf1) == SpinlessFermion{UInt64,Int64}
+        @test (sf1.T, sf1.Ti) == (UInt64, Int64)
 
         sf2 = SpinlessFermion(T=UInt32, Ti=Int32)
-        @test typeof(sf2) == SpinlessFermion{UInt32,Int32}
+        @test (sf2.T, sf2.Ti) == (UInt32, Int32)
 
         dofo1 = dof_object(sf1)
         @test dofo1.type == :SpinlessFermion
@@ -79,21 +76,19 @@ using SymBasis
         @test_throws ArgumentError SpinfulFermion(1 // 3, 1)
     end
 
-    @testset "SpinfulFermion construction (UInt auto-sizing)" begin
-        # max_occupancy=3 ≤ 255 → UInt8
+    @testset "SpinfulFermion construction" begin
         sf1 = SpinfulFermion(1 // 2, 3)
-        @test typeof(sf1) == SpinfulFermion{Rational{Int64},UInt8,UInt64,Int64}
-        @test sf1.max_occupancy === UInt8(3)
+        @test sf1.s === 1 // 2
+        @test sf1.max_occupancy === 3
+        @test (sf1.T, sf1.Ti) == (UInt64, Int64)
 
-        # max_occupancy=256 > 255 → UInt16
-        sf2 = SpinfulFermion(1 // 2, 256)
-        @test typeof(sf2) == SpinfulFermion{Rational{Int64},UInt16,UInt64,Int64}
-        @test sf2.max_occupancy === UInt16(256)
+        sf2 = SpinfulFermion(1 // 2, UInt16(256))
+        @test sf2.max_occupancy === 256
 
         # custom T and Ti
         sf3 = SpinfulFermion(1 // 2, 3; T=UInt32, Ti=Int32)
-        @test typeof(sf3) == SpinfulFermion{Rational{Int64},UInt8,UInt32,Int32}
-        @test sf3.max_occupancy === UInt8(3)
+        @test sf3.max_occupancy === 3
+        @test (sf3.T, sf3.Ti) == (UInt32, Int32)
     end
 
     @testset "dof_object of :SpinfulFermion for DoFObject" begin

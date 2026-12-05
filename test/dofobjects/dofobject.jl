@@ -73,6 +73,29 @@ using SymBasis
         @test str2 == "DoFObject(Boson, B=4)"
     end
 
+    @testset "Type accessors" begin
+        dofo = DoFObject(:Boson, (0, 1, 2); T=UInt16, Ti=Int8)
+        @test SymBasis.base(dofo) == 3
+        @test SymBasis.valuetype(dofo) == UInt16
+        @test SymBasis.indextype(dofo) == Int8
+
+        TB = bint(dofo)
+        @test SymBasis.base(TB) == 3
+        @test SymBasis.valuetype(TB) == UInt16
+        @test SymBasis.indextype(TB) == Int8
+
+        state = TB(5)
+        @test @inferred(SymBasis.base(state)) == 3
+        @test @inferred(SymBasis.valuetype(state)) == UInt16
+        @test @inferred(SymBasis.indextype(state)) == Int8
+
+        b = basis(dofo, 2)
+        @test SymBasis.base(b) == 3
+        @test SymBasis.valuetype(b) == UInt16
+        @test SymBasis.indextype(b) == Int8
+        @test SymBasis.Bases.normtype(b) == Float64
+    end
+
     @testset "Base.show for DoFObject" begin
         # Test compact show (io without text/plain MIME)
         dofo1 = DoFObject(:Spin, (-1 // 2, 1 // 2); T=UInt16, Ti=Int8)

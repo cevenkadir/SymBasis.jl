@@ -6,6 +6,8 @@ include("digitbase/DigitBase.jl")
 using .DigitBase: BaseInt
 export BaseInt
 
+using .DigitBase: base, valuetype, indextype
+
 using .DigitBase: @bi_str
 export @bi_str
 

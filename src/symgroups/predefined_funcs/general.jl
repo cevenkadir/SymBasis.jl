@@ -1,7 +1,7 @@
 using SymBasis.Miscs: perm_k, perm_wrapper
 using BitPermutations: bitpermute, PermutationBackend, BitPermutation
 using SymBasis.DoFObjects: DoFObject
-using SymBasis.DigitBase: BaseInt, permute, count, flip, read
+using SymBasis.DigitBase: BaseInt, permute, count, flip, read, base, valuetype, indextype
 
 # START -- check and apply functions for predefined symmetries
 """
@@ -592,7 +592,7 @@ function _candidate_states(check, cycles, ::Type{TB}, N) where {TB<:BaseInt}
 end
 
 """
-    _sector_states_from_counts(cycles, ::Type{BaseInt{T,Ti,B}}, N::Int) where {T,Ti,B}
+    _sector_states_from_counts(cycles, ::Type{TB}, N::Int) where {TB<:BaseInt}
 
 Every `N`-digit state whose digit-count signature is admitted by at least one of `cycles`,
 ascending and duplicate-free — the concrete enumeration behind [`_candidate_states`](@ref)
@@ -606,9 +606,9 @@ Returns `nothing` when direct enumeration is declined, which tells the caller to
 a full `Bᴺ` scan. That happens when the digit string does not fit strictly inside `T`, or when
 some sector holds more states than an `Int` can index.
 """
-function _sector_states_from_counts(
-    cycles, ::Type{BaseInt{T,Ti,B}}, N::Int
-) where {T,Ti,B}
+function _sector_states_from_counts(cycles, ::Type{TB}, N::Int) where {TB<:BaseInt}
+    T = valuetype(TB)
+    B = base(TB)
     # Bit tricks below assume the digit string fits strictly inside T.
     N * ceil(Int, log2(B)) < 8 * sizeof(T) || return nothing
 
@@ -630,17 +630,17 @@ function _sector_states_from_counts(
     any(isnothing, lengths) && return nothing
 
     # Each signature block comes out in ascending order, so the blocks only need merging.
-    blocks = Vector{BaseInt{T,Ti,B}}[]
+    blocks = Vector{TB}[]
     for (sig, n) in zip(sigs, lengths)
         n > 0 || continue
         block = if B == 2
-            _fixed_popcount_block(BaseInt{T,Ti,2}, N, sig[2], n)
+            _fixed_popcount_block(TB, N, sig[2], n)
         else
-            _fixed_counts_block(BaseInt{T,Ti,B}, N, sig, n)
+            _fixed_counts_block(TB, N, sig, n)
         end
         push!(blocks, block)
     end
-    return _merge_sorted_blocks(blocks, BaseInt{T,Ti,B})
+    return _merge_sorted_blocks(blocks, TB)
 end
 
 # Below this many states a block is filled on the calling thread: the spawns cost more than

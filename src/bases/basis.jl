@@ -3,7 +3,8 @@ using SymBasis.DigitBase: BaseInt, BaseIntRange, base_number_to_string, _max_val
 using SymBasis.SymGroups:
     AbstractSymmetryGroup, SymGroup, CombSymGroup, _apply_all, _apply_phase_all,
     _candidate_states, apply_Ns
-using SymBasis.DoFObjects: DoFObject
+using SymBasis.DoFObjects: DoFObject, bint
+import SymBasis.DigitBase: base, valuetype, indextype
 
 """
     Basis{T,T_n<:Number,T_sg}
@@ -75,6 +76,17 @@ struct Basis{T,T_n<:Number,T_sg<:Union{AbstractSymmetryGroup,Nothing}}
         return new{T,T_n,typeof(sg)}(states, norms, sg, issorted(states))
     end
 end
+
+base(b::Basis) = base(eltype(b.states))
+valuetype(b::Basis) = valuetype(eltype(b.states))
+indextype(b::Basis) = indextype(eltype(b.states))
+
+"""
+    normtype(b::Basis)
+
+Return the element type of the norms of the basis `b`.
+"""
+normtype(b::Basis) = eltype(b.norms)
 
 function Base.isequal(b1::Basis{T,T_n}, b2::Basis{T,T_n}) where {T,T_n}
     return isequal(b1.states, b2.states) && isequal(b1.norms, b2.norms) &&
@@ -151,13 +163,13 @@ Check whether `state` is one of the basis states of `b`, using the same fast loo
 """
 Base.in(state::T, b::Basis{T}) where {T} = state_index(b, state) !== nothing
 
-function Base.summary(io::IO, b::Basis{T,T_n}) where {T,T_n}
-    print(io, "Basis{$T,$T_n} with ", length(b.states), " states")
+function Base.summary(io::IO, b::Basis{T}) where {T}
+    print(io, "Basis{$T,$(normtype(b))} with ", length(b.states), " states")
 end
 
-function Base.show(io::IO, b::Basis{T,T_n}) where {T,T_n}
+function Base.show(io::IO, b::Basis{T}) where {T}
     compact = get(io, :compact, false)
-    print(io, "Basis{$T,$T_n}(")
+    print(io, "Basis{$T,$(normtype(b))}(")
     if compact
         print(io, "states=", length(b.states), ", norms=", length(b.norms))
     else
@@ -171,11 +183,9 @@ function Base.show(io::IO, b::Basis{T,T_n}) where {T,T_n}
     return nothing
 end
 
-function Base.show(
-    io::IO, ::MIME"text/plain", b::Basis{T,Tn}
-) where {T,Tn}
+function Base.show(io::IO, ::MIME"text/plain", b::Basis{T}) where {T}
     n = length(b.states)
-    println(io, "Basis{$T,$Tn} with $n state$(n == 1 ? "" : "s")")
+    println(io, "Basis{$T,$(normtype(b))} with $n state$(n == 1 ? "" : "s")")
 
     # shorter indent (2 spaces)
     ind = "  "
@@ -211,17 +221,13 @@ function Base.show(
 end
 
 """
-    basis(
-        dofo::DoFObject{B,<:Any,T,Ti},
-        N::Integer;
-        norm_type=Float64
-    ) where {B,T,Ti}
+    basis(dofo::DoFObject, N::Integer; norm_type::Type=Float64, is_sorted::Bool=false)
 
 Generates the full basis for a DoF-object without symmetry considerations.
 
 # Arguments
-- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,<:Any,T,Ti}`: The DoF-object for which
-    the basis is to be generated.
+- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref): The DoF-object for which the basis is to
+    be generated.
 - `N::Integer`: The number of sites.
 
 # Keyword Arguments
@@ -233,15 +239,9 @@ Generates the full basis for a DoF-object without symmetry considerations.
 # Returns
 - [`SymBasis.Bases.Basis`](@ref): The generated basis.
 """
-function basis(
-    ::DoFObject{B,<:Any,T,Ti},
-    N::Integer;
-    norm_type::Type=Float64,
-    is_sorted::Bool=false,
-) where {B,T,Ti}
-    states = collect(
-        BaseInt(T(0); base=B, Ti=Ti):BaseInt(_max_value(T, Val(B), N); base=B, Ti=Ti)
-    )
+function basis(dofo::DoFObject, N::Integer; norm_type::Type=Float64, is_sorted::Bool=false)
+    TB = bint(dofo)
+    states = collect(TB(0):TB(_max_value(valuetype(TB), Val(base(TB)), N)))
     norms = ones(norm_type, length(states))
     # The scan is over an ascending range, so the output is sorted by construction and
     # `is_sorted` needs no extra work.
@@ -967,10 +967,7 @@ function representative(
 end
 
 """
-    representative(
-        state::TB,
-        basis::Basis{TB,T_n}
-    ) where {TB<:BaseInt,T_n}
+    representative(state::TB, basis::Basis{TB,<:Any,Ts}) where {TB<:BaseInt,Ts}
 
 Finds the representative state and corresponding factor for a given state under the action
 of the symmetry group associated with the provided basis.
@@ -978,19 +975,14 @@ of the symmetry group associated with the provided basis.
 # Arguments
 - `state::TB`: The [`SymBasis.DigitBase.BaseInt`](@ref) state for which the representative
     is to be found.
-- `basis::`[`SymBasis.Bases.Basis`](@ref)`{TB,T_n}`: The basis containing the symmetry
+- `basis::`[`SymBasis.Bases.Basis`](@ref)`{TB,<:Any,Ts}`: The basis containing the symmetry
     group.
 
 # Returns
 - `rep_state::TB`: The representative state.
 - `rep_fac`: The corresponding factor associated with the representative state.
 """
-function representative(
-    state::TB, basis::Basis{TB,T_n}
-) where {TB<:BaseInt,T_n}
-    # Bind the field once: inference narrows `isa`/`===` checks on locals only, so testing
-    # `basis.sg` and then reading it again left `Nothing` in the union for JET.
-    sg = basis.sg
-    sg === nothing && return state, one(T_n)
-    return representative(state, sg)
+function representative(state::TB, basis::Basis{TB,<:Any,Ts}) where {TB<:BaseInt,Ts}
+    Ts === Nothing && return state, one(normtype(basis))
+    return representative(state, basis.sg)
 end

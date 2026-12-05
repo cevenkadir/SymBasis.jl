@@ -359,18 +359,16 @@ end
 """
     sym(
         ss::SymBasis.SymGroups.FermionicSpinInversion,
-        dofo::SymBasis.DoFObjects.DoFObject{B,<:Any,<:Any,Ti}
-    ) where {B,Ti}
+        dofo::SymBasis.DoFObjects.DoFObject
+    )
 
 Create a fermionic spin-inversion symmetry group for the given spin-1/2 spinful fermionic
 DoF-object `dofo`, exchanging spin-up and spin-down at every site.
 """
-function sym(
-    ss::FermionicSpinInversion,
-    dofo::DoFObject{B,<:Any,<:Any,Ti},
-) where {B,Ti}
+function sym(ss::FermionicSpinInversion, dofo::DoFObject)
     dofo.type == :SpinfulFermion ||
         throw(ArgumentError("expected a SpinfulFermion DoF-object, got $(dofo.type)"))
+    B = base(dofo)
 
     occ_of = Dict(dofo.ldof[d+1] => d for d in 0:(B-1))
     relabel = ntuple(i -> occ_of[sort(-dofo.ldof[i])], B)
@@ -379,7 +377,7 @@ function sym(
     identity_relabel = ntuple(i -> i - 1, B)
     trivial_sign_lut = ntuple(_ -> 1, B)
 
-    sites = collect(Ti, 1:ss.N)
+    sites = collect(indextype(dofo), 1:ss.N)
     rₛ = 0:1
 
     Z_sym = SymGroup(

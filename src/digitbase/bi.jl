@@ -98,11 +98,50 @@ function Base.isequal(b1::TB, b2::TB) where {TB<:BaseInt}
     return isequal(b1.value, b2.value)
 end
 
+"""
+    base(b)
+    base(::Type)
+
+Return the base `B` of a [`SymBasis.DigitBase.BaseInt`](@ref) instance or type. Also defined
+for objects built on one, such as a [`SymBasis.DoFObjects.DoFObject`](@ref) or a
+[`SymBasis.Bases.Basis`](@ref).
+
+See also [`valuetype`](@ref), [`indextype`](@ref).
+"""
+base(::Type{<:BaseInt{<:Any,<:Any,B}}) where {B} = B
+base(b::BaseInt) = base(typeof(b))
+
+"""
+    valuetype(b)
+    valuetype(::Type)
+
+Return the integer type `T` storing the value of a [`SymBasis.DigitBase.BaseInt`](@ref)
+instance or type. Also defined for objects built on one, such as a
+[`SymBasis.DoFObjects.DoFObject`](@ref) or a [`SymBasis.Bases.Basis`](@ref).
+
+See also [`base`](@ref), [`indextype`](@ref).
+"""
+valuetype(::Type{<:BaseInt{T}}) where {T} = T
+valuetype(b::BaseInt) = valuetype(typeof(b))
+
+"""
+    indextype(b)
+    indextype(::Type)
+
+Return the integer type `Ti` indexing the digits of a [`SymBasis.DigitBase.BaseInt`](@ref)
+instance or type. Also defined for objects built on one, such as a
+[`SymBasis.DoFObjects.DoFObject`](@ref) or a [`SymBasis.Bases.Basis`](@ref).
+
+See also [`base`](@ref), [`valuetype`](@ref).
+"""
+indextype(::Type{<:BaseInt{<:Any,Ti}}) where {Ti} = Ti
+indextype(b::BaseInt) = indextype(typeof(b))
+
 # Type-identifying salt for `hash(::BaseInt)`.
 const _BASEINT_HASH_SEED = 0xa94b17e60d2c58f3 % UInt
 
-function Base.hash(b::BaseInt{<:Any,<:Any,B}, h::UInt) where {B}
-    return hash(B, hash(b.value, h + _BASEINT_HASH_SEED))
+function Base.hash(b::BaseInt, h::UInt)
+    return hash(base(b), hash(b.value, h + _BASEINT_HASH_SEED))
 end
 
 function Base.length(::BaseInt)
@@ -123,9 +162,9 @@ end
 
 subscript(i::Integer) = join(Char(0x2080 + d) for d in reverse!(digits(i)))
 
-function base_number_to_string(b::BaseInt{<:Any,<:Any,B}; pad::Integer=1) where {B}
-    str = string(b.value; base=B, pad=pad)
-    return "($str)$(subscript(B))"
+function base_number_to_string(b::BaseInt; pad::Integer=1)
+    str = string(b.value; base=base(b), pad=pad)
+    return "($str)$(subscript(base(b)))"
 end
 
 function Base.show(io::IO, b::BaseInt)
@@ -204,10 +243,10 @@ end
 
 # An ordered walk of `n` digits starting at position `start`. Walking from position 1 -- by
 # far the common case -- needs no repositioning at all, so it must not pay for one.
-@inline function _walk_from(b::BaseInt{T,Ti,B}, start::Integer, n::Integer) where {T,Ti,B}
+@inline function _walk_from(b::BaseInt, start::Integer, n::Integer)
     start == 1 && return eachdigit(b, n)
     return eachdigit(
-        BaseInt{T,Ti,B}(_drop_low_digits(b.value, Val(B), Int(start) - 1)), n
+        typeof(b)(_drop_low_digits(b.value, Val(base(b)), Int(start) - 1)), n
     )
 end
 
@@ -747,7 +786,7 @@ struct DigitIterator{T<:Integer,B}
 end
 
 """
-    eachdigit(b::SymBasis.DigitBase.BaseInt{T,<:Any,B}, n::Integer) where {T,B}
+    eachdigit(b::SymBasis.DigitBase.BaseInt, n::Integer)
 
 Iterate the first `n` digits of `b` in base `B`, least-significant digit first, padding
 with zeros once the value is exhausted.
@@ -783,9 +822,9 @@ julia> collect(eachdigit(BaseInt(UInt(0b1011); base=2), 5))
  0x0000000000000000
 ```
 """
-function eachdigit(b::BaseInt{T,<:Any,B}, n::Integer) where {T,B}
+function eachdigit(b::BaseInt, n::Integer)
     n >= 0 || throw(ArgumentError("number of digits must be non-negative, got $n"))
-    return DigitIterator{T,B}(b.value, Int(n))
+    return DigitIterator{valuetype(b),base(b)}(b.value, Int(n))
 end
 
 Base.length(it::DigitIterator) = it.n

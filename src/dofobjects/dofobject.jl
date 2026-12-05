@@ -1,4 +1,5 @@
 using SymBasis.DigitBase: BaseInt
+import SymBasis.DigitBase: base, valuetype, indextype
 
 abstract type AbstractDoFObject end
 
@@ -72,6 +73,10 @@ function bint(::DoFObject{B,<:Any,T,Ti}) where {B,T,Ti}
     return BaseInt{T,Ti,B}
 end
 
+base(dofo::DoFObject) = base(bint(dofo))
+valuetype(dofo::DoFObject) = valuetype(bint(dofo))
+indextype(dofo::DoFObject) = indextype(bint(dofo))
+
 function Base.length(::DoFObject{B}) where {B}
     return B
 end
@@ -90,13 +95,11 @@ function Base.show(io::IO, dofo::DoFObject)
     return nothing
 end
 
-function Base.show(
-    io::IO, ::MIME"text/plain", dofo::DoFObject{B,<:Any,T,Ti}
-) where {B,T,Ti}
-    print(io, "DoFObject: ", String(dofo.type), " (B=", B, ")\n")
+function Base.show(io::IO, ::MIME"text/plain", dofo::DoFObject)
+    print(io, "DoFObject: ", String(dofo.type), " (B=", base(dofo), ")\n")
     print(io, "  ldof: ")
     show(io, dofo.ldof)
     print(io, "\n")
-    print(io, "  index types: T=", T, ", Ti=", Ti)
+    print(io, "  index types: T=", valuetype(dofo), ", Ti=", indextype(dofo))
     return nothing
 end

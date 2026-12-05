@@ -113,6 +113,47 @@ using SymBasis.Miscs
         @test Miscs._without_avx_backend(bp) === bp
     end
 
+    @testset "BMI2 backend on LLVM 23" begin
+        using BitPermutations: BenesNetwork, GRPNetwork, bitpermute
+        using Base.CoreLogging: NullLogger, with_logger
+
+        perm = [3, 1, 2, 4, 5, 6, 7, 8]
+
+        # Build the BMI2 backend explicitly, so this exercises the replacement on any CPU.
+        # Do not apply it: its intrinsics do not exist on LLVM 23.
+        grp(U) = with_logger(NullLogger()) do
+            BitPermutation{U}(GRPNetwork, perm)
+        end
+        benes(U) = BitPermutation{U}(BenesNetwork, perm)
+
+        has_intrinsics = Base.libllvm_version < v"23"
+        @test Miscs._LLVM_HAS_BMI2_INTRINSICS == has_intrinsics
+
+        # The second argument states whether LLVM has the intrinsics, so both outcomes are
+        # exercised on every Julia version.
+        for U in (UInt32, UInt64)
+            bp = grp(U)
+            @test Miscs._without_bmi2_backend(bp, Val(true)) === bp
+
+            replaced = Miscs._without_bmi2_backend(bp, Val(false))
+            @test replaced isa BitPermutation{U,BenesNetwork{U}}
+            @test bitpermute(U(0b1011), replaced) == bitpermute(U(0b1011), benes(U))
+
+            default = Miscs._without_bmi2_backend(bp)
+            @test default.backend isa (has_intrinsics ? GRPNetwork : BenesNetwork)
+        end
+
+        # Other backends and types are returned untouched.
+        for bp in (benes(UInt64), grp(UInt16), grp(UInt128)), has in (true, false)
+            @test Miscs._without_bmi2_backend(bp, Val(has)) === bp
+        end
+
+        # Whichever backend `perm_wrapper` settles on can be applied.
+        for U in (UInt16, UInt32, UInt64, UInt128)
+            @test bitpermute(U(0b1011), perm_wrapper(perm, 2, U)) == U(0b1110)
+        end
+    end
+
     @testset "_invperm" begin
         using BitPermutations: BitPermutation
 

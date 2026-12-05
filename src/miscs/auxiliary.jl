@@ -317,7 +317,9 @@ function perm_wrapper(
     perm::AbstractVector{<:Integer}, base::Integer, ::Type{T}
 ) where {T<:Integer}
     if base == 2
-        return _without_avx_backend(BitPermutation{unsigned(T)}(perm))
+        return _without_bmi2_backend(
+            _without_avx_backend(BitPermutation{unsigned(T)}(perm))
+        )
     else
         return perm
     end
@@ -338,6 +340,26 @@ if VERSION < v"1.11"
     function _without_avx_backend(bp::BitPermutation{U,<:AVXCopyGather}) where {U}
         return BitPermutation{U}(_fallback_backend(U), bp.vector)
     end
+end
+
+# LLVM 23 (Julia 1.14 and later) removed the `llvm.x86.bmi.pext`/`pdep` intrinsics behind
+# BitPermutations' BMI2 backend, so applying a `GRPNetwork` on `UInt32`/`UInt64` throws
+# "llvmcall only supports intrinsic calls", and precompiling or using SymBasis fails on CPUs
+# where BitPermutations picks that backend by default (those with BMI2 but without
+# AVX512-BITALG). On such a CPU, fall back to the backend BitPermutations would have chosen
+# without BMI2. Older LLVM versions are not affected and keep the default backend.
+const _LLVM_HAS_BMI2_INTRINSICS = Base.libllvm_version < v"23"
+
+function _without_bmi2_backend(bp::BitPermutation)
+    return _without_bmi2_backend(bp, Val(_LLVM_HAS_BMI2_INTRINSICS))
+end
+
+_without_bmi2_backend(bp::BitPermutation, ::Val) = bp
+
+function _without_bmi2_backend(
+    bp::BitPermutation{U,<:GRPNetwork}, ::Val{false}
+) where {U<:Union{UInt32,UInt64}}
+    return BitPermutation{U}(BenesNetwork, bp.vector)
 end
 
 

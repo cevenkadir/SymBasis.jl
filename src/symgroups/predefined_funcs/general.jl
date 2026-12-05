@@ -154,6 +154,11 @@ compiler (LLVM 15). [`SymBasis.Miscs.perm_wrapper`](@ref) avoids that backend th
 build the permutations you put in a cycle with it, or with an explicit non-AVX backend
 such as `BitPermutation{UInt}(GRPNetwork, perm)`, instead of `BitPermutation{UInt}(perm)`.
 
+On Julia 1.14 and later (LLVM 23), applying a `BitPermutation` that uses BitPermutations'
+BMI2 backend (`GRPNetwork` on `UInt32` or `UInt64`) throws "llvmcall only supports intrinsic
+calls". [`SymBasis.Miscs.perm_wrapper`](@ref) avoids that backend there as well; an explicit
+alternative is `BitPermutation{UInt}(BenesNetwork, perm)`.
+
 # Arguments
 - `perm::BitPermutations.BitPermutation{T,<:BitPermutations.PermutationBackend{T}}`: The bit
     permutation to apply.

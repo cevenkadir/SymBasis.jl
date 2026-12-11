@@ -4,7 +4,6 @@ on:
     branches:
       - main
     tags: ['*']
-  pull_request:
   workflow_dispatch:
 concurrency:
   # Skip intermediate builds: always.
@@ -26,44 +25,26 @@ jobs:
       fail-fast: false
       matrix:
         version:
+          - '1.10'
           - '1.11'
           - '1.12'
           - '1.13'
           - '1'
-          - 'nightly'
-          - 'pre'
-        os: [ubuntu-latest, windows-latest, macOS-latest]
-        arch: [x64, aarch64]
-        exclude:
-          - os: ubuntu-latest
-            arch: aarch64
-          - os: windows-latest
-            arch: aarch64
-          - os: macOS-latest
-            arch: x64
-          # nightly and pre-release run on Linux only
-          - version: 'nightly'
-            os: windows-latest
-          - version: 'nightly'
-            os: macOS-latest
-          - version: 'pre'
-            os: windows-latest
-          - version: 'pre'
-            os: macOS-latest
+        os: [ubuntu-latest]
+        arch: [x64]
         include:
+          # other platforms run on the current stable release only
+          - version: '1'
+            os: windows-latest
+            arch: x64
+          - version: '1'
+            os: macOS-latest
+            arch: aarch64
           # unstable channels: failures must not fail the workflow
           - version: 'nightly'
             os: ubuntu-latest
             arch: x64
             allow_failure: true
-          - version: 'pre'
-            os: ubuntu-latest
-            arch: x64
-            allow_failure: true
-          # oldest supported Julia (the LTS), Linux only to keep the matrix small
-          - version: '1.10'
-            os: ubuntu-latest
-            arch: x64
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v2

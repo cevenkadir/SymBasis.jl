@@ -57,7 +57,7 @@ bit each step); other bases use a sequential digit-by-digit `divrem` pass.
 
 # Arguments
 - `p::NamedTuple`: A named tuple containing at least a `perm` field.
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The state whose occupied sites
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,B}`: The state whose occupied sites
     define the permutation parity to compute.
 
 # Returns
@@ -77,7 +77,7 @@ end
 # bitmask of already-mapped positions — no intermediate vectors.
 function _phase_perm_fermionic(
     inv_perm::AbstractVector{<:Integer},
-    state::BaseInt{T,<:Any,2},
+    state::BaseInt{T,2},
 ) where {T}
     v = state.value
     seen = zero(T)
@@ -95,7 +95,7 @@ end
 
 function _phase_perm_fermionic(
     inv_perm::AbstractVector{<:Integer},
-    state::BaseInt{T,<:Any,B},
+    state::BaseInt{T,B},
 ) where {T,B}
     BB = T(B)
     v = state.value
@@ -119,7 +119,7 @@ end
     _phase_perm_fermionic(
         inv_perm::AbstractVector{<:Integer},
         parity::NTuple{B,Bool},
-        state::SymBasis.DigitBase.BaseInt{T,<:Any,B}
+        state::SymBasis.DigitBase.BaseInt{T,B}
     ) where {T,B}
 
 Parity of the permutation restricted to *occupied* digits, generalized to a multi-particle
@@ -133,7 +133,7 @@ consistent with the ascending-spin-projection intra-site operator ordering used 
 function _phase_perm_fermionic(
     inv_perm::AbstractVector{<:Integer},
     parity::NTuple{B,Bool},
-    state::BaseInt{T,<:Any,B},
+    state::BaseInt{T,B},
 ) where {T,B}
     BB = T(B)
     v = state.value
@@ -377,7 +377,7 @@ function sym(ss::FermionicSpinInversion, dofo::DoFObject)
     identity_relabel = ntuple(i -> i - 1, B)
     trivial_sign_lut = ntuple(_ -> 1, B)
 
-    sites = collect(indextype(dofo), 1:ss.N)
+    sites = collect(1:ss.N)
     rₛ = 0:1
 
     Z_sym = SymGroup(

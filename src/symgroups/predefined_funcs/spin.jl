@@ -36,7 +36,7 @@ function _build_eff_weights(weights::AbstractMatrix, RANK::Integer)
 end
 
 # START -- check and apply functions for predefined symmetries
-function _check_multipole(state::BaseInt{T,<:Any,B}, p::NamedTuple) where {T,B}
+function _check_multipole(state::BaseInt{T,B}, p::NamedTuple) where {T,B}
     ET = _multipole_eltype(eltype(p.weights))
     BB = T(B)
 
@@ -383,8 +383,8 @@ end
 """
     sym(
         ss::SymBasis.SymGroups.SpinInversion,
-        dofo::SymBasis.DoFObjects.DoFObject{B,<:Any,<:Any,Ti}
-    ) where {B,Ti}
+        dofo::SymBasis.DoFObjects.DoFObject{B}
+    ) where {B}
 
 Create a spin inversion symmetry group for the given DoF-object `dofo`, and spin inversion
 symmetry specification `ss`. The group has one cycle per flip (unflipped and flipped), each
@@ -399,17 +399,17 @@ spin-1/2, the plain `N0`, …, `N(B-1)` cycles are kept.
 # Arguments
 - `ss::`[`SymBasis.SymGroups.SpinInversion`](@ref): The spin inversion symmetry
     specification.
-- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,<:Any,<:Any,Ti}`: The DoF-object.
+- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B}`: The DoF-object.
 
 # Returns
 - [`SymBasis.SymGroups.SymGroup`](@ref): The spin inversion symmetry group.
 """
-function sym(ss::SpinInversion, dofo::DoFObject{B,<:Any,<:Any,Ti}) where {B,Ti}
+function sym(ss::SpinInversion, dofo::DoFObject{B}) where {B}
     dofo.type == :Spin ||
         throw(ArgumentError("expected a Spin DoF-object, got $(dofo.type)"))
     s = (B - 1) // 2
 
-    sites = collect(Ti, 1:ss.N)
+    sites = collect(1:ss.N)
 
     all_spin_sumₛ = combos_spin_sum(s, 0 // 1, ss.N)
 

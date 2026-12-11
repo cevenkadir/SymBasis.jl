@@ -297,9 +297,9 @@ Wrap the permutation `perm` in a `BitPermutations.BitPermutation` if the specifi
 
 `T` is the integer type the *states* being permuted are stored in, which is what the
 resulting `BitPermutation` must be parameterized on: `SymBasis.SymGroups.apply_perm` applies
-it to a [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,2}`, and that method only matches when the
+it to a [`SymBasis.DigitBase.BaseInt`](@ref)`{T,2}`, and that method only matches when the
 two agree. It is a required argument because the permutation vector's own element type is an
-indexing type (`Ti`, typically `Int`) with no relation to the state storage type -- deriving
+indexing type (typically `Int`) with no relation to the state storage type -- deriving
 the wrapper type from the vector instead silently restricted every permutation symmetry to
 DoF-objects left at the default `T = UInt`.
 

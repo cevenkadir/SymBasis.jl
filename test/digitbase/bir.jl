@@ -49,7 +49,7 @@ using SymBasis
         # BaseIntRange instead of erroring.
         r5 = bi"1"4:bi"1"4:bi"0"4
         @test length(r5) == 0
-        @test collect(r5) == BaseInt{UInt64,Int64,4}[]
+        @test collect(r5) == BaseInt{UInt64,4}[]
     end
 
     @testset "Base.length for BaseIntRange" begin
@@ -130,21 +130,21 @@ using SymBasis
 
     @testset "Base.eltype for BaseIntRange" begin
         r1 = bi"0"2:bi"11"2
-        @test eltype(r1) == BaseInt{UInt64,Int64,2}
-        @test eltype(typeof(r1)) == BaseInt{UInt64,Int64,2}
+        @test eltype(r1) == BaseInt{UInt64,2}
+        @test eltype(typeof(r1)) == BaseInt{UInt64,2}
 
         r2 = bi"5"10:bi"1"10:bi"10"10
-        @test eltype(r2) == BaseInt{UInt64,Int64,10}
-        @test eltype(typeof(r2)) == BaseInt{UInt64,Int64,10}
+        @test eltype(r2) == BaseInt{UInt64,10}
+        @test eltype(typeof(r2)) == BaseInt{UInt64,10}
 
         r3 = bi"1"3:bi"2"3:bi"100"3
-        @test eltype(r3) == BaseInt{UInt64,Int64,3}
+        @test eltype(r3) == BaseInt{UInt64,3}
     end
 
     @testset "Base.IteratorSize for BaseIntRange" begin
         r1 = bi"0"2:bi"11"2
         @test Base.IteratorSize(typeof(r1)) == Base.HasLength()
-        @test Base.IteratorSize(BaseIntRange{Int64,Int64,2}) == Base.HasLength()
+        @test Base.IteratorSize(BaseIntRange{Int64,2}) == Base.HasLength()
 
         r2 = bi"5"10:bi"1"10:bi"10"10
         @test Base.IteratorSize(typeof(r2)) == Base.HasLength()
@@ -153,7 +153,7 @@ using SymBasis
     @testset "Base.IteratorEltype for BaseIntRange" begin
         r1 = bi"0"2:bi"11"2
         @test Base.IteratorEltype(typeof(r1)) == Base.HasEltype()
-        @test Base.IteratorEltype(BaseIntRange{Int64,Int64,2}) == Base.HasEltype()
+        @test Base.IteratorEltype(BaseIntRange{Int64,2}) == Base.HasEltype()
 
         r2 = bi"5"10:bi"1"10:bi"10"10
         @test Base.IteratorEltype(typeof(r2)) == Base.HasEltype()

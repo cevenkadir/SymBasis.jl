@@ -23,11 +23,10 @@ dofo = DoFObject(:Rydberg, (:g, :r))
 # define the check function for the blockade constraint
 function check_blockade(
     p::Tp,
-    state::BaseInt{T,Ti,B},
+    state::BaseInt{T,B},
     prev_bool::Bool
 ) where {
     T,
-    Ti,
     B,
     Tp<:NamedTuple{(:prevent, :N),<:Tuple{NTuple{2,T},<:Integer}}
 }
@@ -42,7 +41,7 @@ function check_blockade(
 end
 
 # define the apply function for the blockade constraint (identity in this case)
-function apply_blockade(p, state::BaseInt{T,Ti,B}) where {T,Ti,B}
+function apply_blockade(p, state::BaseInt{T,B}) where {T,B}
     return state
 end
 

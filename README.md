@@ -87,11 +87,11 @@ julia> Sz = 0; # total magnetization
 julia> dofo = dof_object(Spin(1 // 2))
 DoFObject: Spin (B=2)
   ldof: (-1//2, 1//2)
-  index types: T=UInt64, Ti=Int64
+  value type: T=UInt64
 
 # define the symmetry group for total magnetization
 julia> sg = sym(TotalMagnetization(Sz, N), dofo)
-SymGroup{2,Rational{Int64},UInt64,Int64,Float64} with 1 cycle(s)
+SymGroup{2,Rational{Int64},UInt64,Float64} with 1 cycle(s)
   N:             4
   DoF-object:    DoFObject(Spin, B=2)
   cycles:        (N0 = 2, N1 = 2, N = 4)
@@ -102,10 +102,10 @@ SymGroup{2,Rational{Int64},UInt64,Int64,Float64} with 1 cycle(s)
 
 # generate the basis
 julia> basis(dofo, N, sg)
-Basis{BaseInt{UInt64, Int64, 2},Float64} with 6 states
-  states: Vector{BaseInt{UInt64, Int64, 2}}
+Basis{BaseInt{UInt64, 2},Float64} with 6 states
+  states: Vector{BaseInt{UInt64, 2}}
   norms : Vector{Float64}
-  symmetry group: SymGroup{2, Rational{Int64}, UInt64, Int64, Float64, Vector{@NamedTuple{N0::Int64, N1::Int64, N::Int64}}, typeof(check_Ns), typeof(apply_Ns), typeof(phase_unity), Vector{Float64}}
+  symmetry group: SymGroup{2, Rational{Int64}, UInt64, Float64, Vector{@NamedTuple{N0::Int64, N1::Int64, N::Int64}}, typeof(check_Ns), typeof(apply_Ns), typeof(phase_unity), Vector{Float64}}
   first 6 states/norms:
     (11)₂    (norm=1.0)
     (101)₂   (norm=1.0)

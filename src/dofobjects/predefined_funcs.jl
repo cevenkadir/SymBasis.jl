@@ -19,7 +19,6 @@ degrees of freedom for the spin object.
 
 # Constructor Keyword Arguments
 - `T::Type=UInt`: The underlying integer type for storage (default is `UInt`).
-- `Ti::Type=Int`: The integer type used for indexing (default is `Int`).
 
 # Returns
 - `Spin`: A new `Spin` instance representing the specified spin.
@@ -27,14 +26,13 @@ degrees of freedom for the spin object.
 struct Spin <: AbstractDoFSpec
     s::Rational{Int}
     T::DataType
-    Ti::DataType
 
-    function Spin(s::Rational; T::Type=UInt, Ti::Type=Int)
+    function Spin(s::Rational; T::Type=UInt)
         numerator(s) > 0 || throw(ArgumentError("Spin s must be positive, got $s"))
         (denominator(s) == 1 || denominator(s) == 2) ||
             throw(ArgumentError("Spin s must be an integer or half-integer, got $s"))
 
-        return new(s, T, Ti)
+        return new(s, T)
     end
 end
 
@@ -56,7 +54,7 @@ of freedom are determined by the spin value `s`, which defines a range from `-s`
 function dof_object(type::Spin)
     ldof = (-type.s):type.s |> Tuple
 
-    return DoFObject(:Spin, ldof; T=type.T, Ti=type.Ti)
+    return DoFObject(:Spin, ldof; T=type.T)
 end
 
 """
@@ -70,7 +68,6 @@ the maximum occupancy for each particle.
 
 # Constructor Keyword Arguments
 - `T::Type=UInt`: The underlying integer type for storage (default is `UInt`).
-- `Ti::Type=Int`: The integer type used for indexing (default is `Int`).
 
 # Returns
 - `Boson`: A new `Boson` instance representing the specified bosonic degree of freedom.
@@ -78,13 +75,12 @@ the maximum occupancy for each particle.
 struct Boson <: AbstractDoFSpec
     max_occupancy::Int
     T::DataType
-    Ti::DataType
 
-    function Boson(max_occupancy::Integer; T::Type=UInt, Ti::Type=Int)
+    function Boson(max_occupancy::Integer; T::Type=UInt)
         max_occupancy > 0 ||
             throw(ArgumentError("max_occupancy must be positive, got $max_occupancy"))
 
-        return new(max_occupancy, T, Ti)
+        return new(max_occupancy, T)
     end
 end
 
@@ -106,7 +102,7 @@ defines a range from `0` to `max_occupancy`.
 function dof_object(type::Boson)
     ldof = 0:type.max_occupancy |> Tuple
 
-    return DoFObject(:Boson, ldof; T=type.T, Ti=type.Ti)
+    return DoFObject(:Boson, ldof; T=type.T)
 end
 
 """
@@ -118,7 +114,6 @@ unoccupied (0).
 
 # Constructor Keyword Arguments
 - `T::Type=UInt`: The underlying integer type for storage (default is `UInt`).
-- `Ti::Type=Int`: The integer type used for indexing (default is `Int`).
 
 # Returns
 - `SpinlessFermion`: A new `SpinlessFermion` instance representing the specified spinless
@@ -126,10 +121,9 @@ unoccupied (0).
 """
 struct SpinlessFermion <: AbstractDoFSpec
     T::DataType
-    Ti::DataType
 
-    function SpinlessFermion(; T::Type=UInt, Ti::Type=Int)
-        return new(T, Ti)
+    function SpinlessFermion(; T::Type=UInt)
+        return new(T)
     end
 end
 
@@ -151,7 +145,7 @@ each site, which can be either `0` (unoccupied) or `1` (occupied).
 function dof_object(type::SpinlessFermion)
     ldof = 0:1 |> Tuple
 
-    return DoFObject(:SpinlessFermion, ldof; T=type.T, Ti=type.Ti)
+    return DoFObject(:SpinlessFermion, ldof; T=type.T)
 end
 
 """
@@ -169,7 +163,6 @@ fermions allowed to simultaneously occupy a single site.
 
 # Constructor Keyword Arguments
 - `T::Type=UInt`: The underlying integer type for storage (default is `UInt`).
-- `Ti::Type=Int`: The integer type used for indexing (default is `Int`).
 
 # Returns
 - `SpinfulFermion`: A new `SpinfulFermion` instance representing the specified spinful
@@ -179,16 +172,15 @@ struct SpinfulFermion <: AbstractDoFSpec
     s::Rational{Int}
     max_occupancy::Int
     T::DataType
-    Ti::DataType
 
     function SpinfulFermion(
-        s::Rational, max_occupancy::Integer; T::Type=UInt, Ti::Type=Int
+        s::Rational, max_occupancy::Integer; T::Type=UInt
     )
         numerator(s) > 0 || throw(ArgumentError("Spin s must be positive, got $s"))
         (denominator(s) == 1 || denominator(s) == 2) ||
             throw(ArgumentError("Spin s must be an integer or half-integer, got $s"))
 
-        return new(s, max_occupancy, T, Ti)
+        return new(s, max_occupancy, T)
     end
 end
 
@@ -223,7 +215,7 @@ function dof_object(type::SpinfulFermion)
         ),
     )
 
-    return DoFObject(:SpinfulFermion, ldof; T=type.T, Ti=type.Ti)
+    return DoFObject(:SpinfulFermion, ldof; T=type.T)
 end
 
 @deprecate dof_object(

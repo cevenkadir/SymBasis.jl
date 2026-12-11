@@ -1,7 +1,7 @@
 using SymBasis.Miscs: perm_k, perm_wrapper
 using BitPermutations: bitpermute, PermutationBackend, BitPermutation
 using SymBasis.DoFObjects: DoFObject
-using SymBasis.DigitBase: BaseInt, permute, count, flip, read, base, valuetype, indextype
+using SymBasis.DigitBase: BaseInt, permute, count, flip, read, base, valuetype
 
 # START -- check and apply functions for predefined symmetries
 """
@@ -47,7 +47,7 @@ function _perm_cycle(
     dofo::DoFObject{B,<:Any,T},
 ) where {B,T}
     ip = Base.invperm(perm)
-    # `T`, not the permutation's own element type: the wrapper is applied to `BaseInt{T,Ti,2}` states.
+    # `T`, not the permutation's own element type: the wrapper is applied to `BaseInt{T,2}` states.
     wrapped = perm_wrapper(perm, B, T)
     if dofo.type == :SpinfulFermion
         parity = ntuple(d -> isodd(length(dofo.ldof[d])), B)
@@ -103,10 +103,10 @@ function _apply_perm(perm::AbstractVector{<:Integer}, state::BaseInt)
 end
 
 function _permute_invpow(
-    state::BaseInt{T,Ti,B},
+    state::BaseInt{T,B},
     inv_perm::AbstractVector{<:Integer},
     pows::AbstractVector{T},
-) where {T,Ti,B}
+) where {T,B}
     BB = T(B)
     v = state.value
     out = zero(T)
@@ -117,14 +117,14 @@ function _permute_invpow(
         iszero(d) || (out += d * pows[inv_perm[i]])
         i += 1
     end
-    return BaseInt{T,Ti,B}(out)
+    return BaseInt{T,B}(out)
 end
 
 """
     _apply_perm(
         perm::BitPermutations.BitPermutation{T,<:BitPermutations.PermutationBackend{T}},
-        state::SymBasis.DigitBase.BaseInt{T,Ti,2}
-    ) where {T,Ti}
+        state::SymBasis.DigitBase.BaseInt{T,2}
+    ) where {T}
 
 Internal helper backing [`apply_perm`](@ref): apply the bit permutation `perm` to the given
 binary state in a more efficient way via `BitPermutations.bitpermute`. This method is
@@ -145,18 +145,18 @@ alternative is `BitPermutation{UInt}(BenesNetwork, perm)`.
 # Arguments
 - `perm::BitPermutations.BitPermutation{T,<:BitPermutations.PermutationBackend{T}}`: The bit
     permutation to apply.
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,2}`: The binary state to which the bit
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,2}`: The binary state to which the bit
     permutation will be applied.
 
 # Returns
-- [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,2}`: The binary state after applying the bit
+- [`SymBasis.DigitBase.BaseInt`](@ref)`{T,2}`: The binary state after applying the bit
     permutation.
 """
 function _apply_perm(
     perm::BitPermutation{T,<:PermutationBackend{T}},
-    state::BaseInt{T,Ti,2},
-) where {T,Ti}
-    return BaseInt{T,Ti,2}(bitpermute(state.value, perm))
+    state::BaseInt{T,2},
+) where {T}
+    return BaseInt{T,2}(bitpermute(state.value, perm))
 end
 
 """
@@ -227,7 +227,7 @@ Base.hash(w::WeightedCounts, h::UInt) = hash(w.sigs, hash(w.targets, hash(w.weig
 
 """
     _check_wc(
-        state::SymBasis.DigitBase.BaseInt{T,<:Any,B},
+        state::SymBasis.DigitBase.BaseInt{T,B},
         wc::SymBasis.SymGroups.WeightedCounts{K,B},
         N::Integer
     ) where {T,B,K}
@@ -238,7 +238,7 @@ them against the targets. Because the weights are non-negative the partial sums 
 monotone, so the walk bails out as soon as one of them overshoots its target.
 """
 @inline function _check_wc(
-    state::BaseInt{T,<:Any,B}, wc::WeightedCounts{K,B}, N::Integer
+    state::BaseInt{T,B}, wc::WeightedCounts{K,B}, N::Integer
 ) where {T,B,K}
     BB = T(B)
     weights = wc.weights
@@ -372,7 +372,7 @@ _enumerates_by_digit_count(::typeof(check_Ns)) = true
 
 """
     _check_Ns(
-        state::SymBasis.DigitBase.BaseInt{T,<:Any,B},
+        state::SymBasis.DigitBase.BaseInt{T,B},
         p::NamedTuple
     ) where {T,B}
 
@@ -387,7 +387,7 @@ the named tuple `p`. Accepts any named tuple that contains the fields `N`, `N0`,
 # Returns
 - `Bool`: `true` if the state has the specified digit counts, `false` otherwise.
 """
-function _check_Ns(state::BaseInt{T,<:Any,B}, p::NamedTuple) where {T,B}
+function _check_Ns(state::BaseInt{T,B}, p::NamedTuple) where {T,B}
     BB = T(B)
     targets = _digit_targets(p, Val(B))
     counts = ntuple(_ -> 0, Val(B))
@@ -414,7 +414,7 @@ end
 
 """
     _check_Ns(
-        state::SymBasis.DigitBase.BaseInt{<:Any,<:Any,2},
+        state::SymBasis.DigitBase.BaseInt{<:Any,2},
         p::NamedTuple{N0::TN, N1::TN, N::TN}
     ) where {TN<:Integer}
 
@@ -422,7 +422,7 @@ Internal function to check if the given binary state has the specified counts of
 as defined in the named tuple `p`.
 
 # Arguments
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{<:Any,<:Any,2}`: The binary state to be
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{<:Any,2}`: The binary state to be
     checked.
 - `p::NamedTuple{N0::TN, N1::TN, N::TN}`: A named tuple containing the counts of 0s and 1s.
 
@@ -430,7 +430,7 @@ as defined in the named tuple `p`.
 - `Bool`: `true` if the state has the specified counts of 0s and 1s, `false` otherwise.
 """
 function _check_Ns(
-    state::BaseInt{<:Any,<:Any,2},
+    state::BaseInt{<:Any,2},
     p::@NamedTuple{N0::TN, N1::TN, N::TN},
 ) where {TN<:Integer}
     return count_ones(state.value) == p.N1
@@ -472,29 +472,29 @@ const apply_Nₛ = apply_Ns
 
 """
     check_flip(
-        p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}},
-        state::SymBasis.DigitBase.BaseInt{<:Any,Ti},
+        p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{<:Integer},Vararg{Integer}}},
+        state::SymBasis.DigitBase.BaseInt,
         prev_bool::Bool
-    ) where {Ti}
+    )
 
 Check if the given state (for base `B > 2`) has the specified digit counts as defined in the
 named tuple `p`. The function checks if the flipped state has the specified digit counts.
 The result is combined with `prev_bool`.
 
 # Arguments
-- `p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}}`: A named tuple
+- `p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{<:Integer},Vararg{Integer}}}`: A named tuple
     containing `is_flipped`, `sites`, and digit count fields `N0`, `N1`, ..., `N(B-1)`, `N`.
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{<:Any,Ti}`: The state to be checked.
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{<:Any}`: The state to be checked.
 - `prev_bool::Bool`: The previous boolean value to be combined with the check result.
 
 # Returns
 - `Bool`: The combined result of the previous boolean and the digit count check.
 """
 function check_flip(
-    p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}},
-    state::BaseInt{<:Any,Ti},
+    p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{<:Integer},Vararg{Integer}}},
+    state::BaseInt,
     prev_bool::Bool,
-) where {Ti}
+)
     return prev_bool && _check_Ns(state, p)
 end
 
@@ -528,27 +528,27 @@ _enumerates_by_digit_count(::typeof(check_flip)) = true
 
 """
     apply_flip(
-        p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}},
-        state::SymBasis.DigitBase.BaseInt{<:Any,Ti}
-    ) where {Ti}
+        p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{<:Integer},Vararg{Integer}}},
+        state::SymBasis.DigitBase.BaseInt
+    )
 
 Apply the flip operation defined by `p` to the given state if `p.is_flipped` is
 `true`. If the state is flipped, the function returns the flipped state; otherwise, it
 returns the original state.
 
 # Arguments
-- `p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}}`: A named tuple
+- `p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{<:Integer},Vararg{Integer}}}`: A named tuple
     containing the flip flag, sites to be flipped, and the expected digit counts.
-- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{<:Any,Ti}`: The state to which the flip
+- `state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{<:Any}`: The state to which the flip
     operation will be applied.
 
 # Returns
 - [`SymBasis.DigitBase.BaseInt`](@ref): The state after applying the flip operation.
 """
 function apply_flip(
-    p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{Ti},Vararg{Integer}}},
-    state::BaseInt{<:Any,Ti},
-) where {Ti}
+    p::NamedTuple{<:Any,<:Tuple{Bool,<:AbstractVector{<:Integer},Vararg{Integer}}},
+    state::BaseInt,
+)
     if p.is_flipped
         return flip(state, p.sites)
     else
@@ -744,7 +744,7 @@ function _merge_two(a::Vector{V}, b::Vector{V}) where {V}
 end
 
 """
-    _fixed_popcount_block(::Type{BaseInt{T,Ti,2}}, N::Int, k::Int, n::Int) where {T,Ti}
+    _fixed_popcount_block(::Type{BaseInt{T,2}}, N::Int, k::Int, n::Int) where {T}
 
 The `n == binomial(N, k)` values with exactly `k` ones in `N` bits, ascending.
 
@@ -753,11 +753,11 @@ highest set bit: those states are `(1 << (p-1)) | <any (k-1)-subset of the low p
 they occupy the disjoint range `[2^(p-1), 2^p)`, and ascending `p` yields ascending runs.
 """
 function _fixed_popcount_block(
-    ::Type{BaseInt{T,Ti,2}}, N::Int, k::Int, n::Int
-) where {T,Ti}
-    out = Vector{BaseInt{T,Ti,2}}(undef, n)
+    ::Type{BaseInt{T,2}}, N::Int, k::Int, n::Int
+) where {T}
+    out = Vector{BaseInt{T,2}}(undef, n)
     if k == 0
-        @inbounds out[1] = BaseInt{T,Ti,2}(zero(T))
+        @inbounds out[1] = BaseInt{T,2}(zero(T))
         return out
     end
 
@@ -772,16 +772,16 @@ end
 # Write the `binomial(N, k)` values with `k` ones in the low `N` bits, each OR-ed with `high`,
 # into `out` starting at `idx`.
 function _gosper_fill!(
-    out::Vector{BaseInt{T,Ti,2}}, idx::Int, N::Int, k::Int, high::T
-) where {T,Ti}
+    out::Vector{BaseInt{T,2}}, idx::Int, N::Int, k::Int, high::T
+) where {T}
     if k == 0
-        @inbounds out[idx] = BaseInt{T,Ti,2}(high)
+        @inbounds out[idx] = BaseInt{T,2}(high)
         return out
     end
     limit = one(T) << N
     v = (one(T) << k) - one(T)
     @inbounds while v < limit
-        out[idx] = BaseInt{T,Ti,2}(v | high)
+        out[idx] = BaseInt{T,2}(v | high)
         idx += 1
         c = v & (-v)
         r = v + c
@@ -791,7 +791,7 @@ function _gosper_fill!(
 end
 
 """
-    _fixed_counts_block(::Type{BaseInt{T,Ti,B}}, N::Int, counts, n::Int) where {T,Ti,B}
+    _fixed_counts_block(::Type{BaseInt{T,B}}, N::Int, counts, n::Int) where {T,B}
 
 The `n` `N`-digit base-`B` values whose digit multiset matches `counts` — the multiset
 permutations — ascending.
@@ -801,11 +801,11 @@ concatenate in ascending order of that digit, so the runs need no merging. Each 
 own `remaining` scratch, since the fill mutates it as it descends.
 """
 function _fixed_counts_block(
-    ::Type{BaseInt{T,Ti,B}}, N::Int, counts::Tuple{Vararg{Int}}, n::Int
-) where {T,Ti,B}
-    out = Vector{BaseInt{T,Ti,B}}(undef, n)
+    ::Type{BaseInt{T,B}}, N::Int, counts::Tuple{Vararg{Int}}, n::Int
+) where {T,B}
+    out = Vector{BaseInt{T,B}}(undef, n)
     if N < 1
-        @inbounds out[1] = BaseInt{T,Ti,B}(zero(T))
+        @inbounds out[1] = BaseInt{T,B}(zero(T))
         return out
     end
 
@@ -826,15 +826,15 @@ end
 # numerically ascending, which lets `_sector_states_from_counts` merge the per-signature
 # blocks instead of sorting their concatenation. Returns the next free index.
 function _fixed_counts_fill!(
-    out::Vector{BaseInt{T,Ti,B}},
+    out::Vector{BaseInt{T,B}},
     idx::Int,
     remaining::Vector{Int},
     pows::Vector{T},
     pos::Int,
     val::T,
-) where {T,Ti,B}
+) where {T,B}
     if pos < 1
-        @inbounds out[idx] = BaseInt{T,Ti,B}(val)
+        @inbounds out[idx] = BaseInt{T,B}(val)
         return idx + 1
     end
     @inbounds for d in 0:(B-1)

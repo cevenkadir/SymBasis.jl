@@ -361,11 +361,10 @@ Next, we can define the check function for the custom symmetry. This function wi
 ```@example custom_symmetry
 function check_cat_dog(
     p::Tp,
-    state::BaseInt{T,Ti,B},
+    state::BaseInt{T,B},
     prev_bool::Bool
 ) where {
     T,
-    Ti,
     B,
     Tp<:NamedTuple{(:prevent, :N),<:Tuple{NTuple{2,T},<:Integer}}
 }
@@ -384,7 +383,7 @@ end
 ```
 Then, we can define the apply function for the custom symmetry. This function will apply the symmetry operation to a given state. In this case, since the symmetry operation does not change the state, we can simply return the input state:
 ```@example custom_symmetry
-function apply_cat_dog(p, state::BaseInt{T,Ti,B}) where {T,Ti,B}
+function apply_cat_dog(p, state::BaseInt{T,B}) where {T,B}
     return state
 end
 ```

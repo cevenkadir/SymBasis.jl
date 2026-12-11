@@ -1,20 +1,20 @@
 using SymBasis.DigitBase: BaseInt
-import SymBasis.DigitBase: base, valuetype, indextype
+import SymBasis.DigitBase: base, valuetype
 
 abstract type AbstractDoFObject end
 
 """
-    DoFObject{B,T_ldof,T<:Integer,Ti<:Integer} <: SymBasis.DoFObjects.AbstractDoFObject
+    DoFObject{B,T_ldof,T<:Integer} <: SymBasis.DoFObjects.AbstractDoFObject
     DoFObject(
         type::Symbol,
         ldof::NTuple{B,T_ldof};
-        T::Type=UInt, Ti::Type=Int
+        T::Type=UInt
     ) where {B,T_ldof}
 
 An object having degrees of freedom. Each object is characterized by its type and a tuple of
 local degrees of freedom (ldof) with length `B`. The type of the local degrees of freedom is
-specified by the type parameter `T_ldof`, while the integer types used for indexing and
-calculations are specified by the type parameters `T` and `Ti`.
+specified by the type parameter `T_ldof`, while the integer type used for indexing and
+calculations is specified by the type parameter `T`.
 
 # Constructor Arguments
 - `type::Symbol`: The type of the object (e.g., `:Spin`, `:Fermion`) as a symbol.
@@ -23,21 +23,19 @@ calculations are specified by the type parameters `T` and `Ti`.
 # Constructor Keyword Arguments
 - `T::Type=UInt`: The integer type used for indexing and calculations. Default is
     `UInt`.
-- `Ti::Type=Int`: The integer type used for indexing and calculations. Default is
-    `Int`.
 
 # Returns
-- `DoFObject{B,T_ldof,T,Ti}`: A new `DoFObject` instance.
+- `DoFObject{B,T_ldof,T}`: A new `DoFObject` instance.
 """
-struct DoFObject{B,T_ldof,T<:Integer,Ti<:Integer} <: AbstractDoFObject
+struct DoFObject{B,T_ldof,T<:Integer} <: AbstractDoFObject
     type::Symbol
     ldof::NTuple{B,T_ldof}
     function DoFObject(
         type::Symbol,
         ldof::NTuple{B,T_ldof};
-        T::Type=UInt, Ti::Type=Int,
+        T::Type=UInt,
     ) where {B,T_ldof}
-        return new{B,T_ldof,T,Ti}(type, ldof)
+        return new{B,T_ldof,T}(type, ldof)
     end
 end
 
@@ -57,25 +55,24 @@ function Base.hash(dofo::DoFObject, h::UInt)
 end
 
 """
-    bint(dofo::SymBasis.DoFObjects.DoFObject{B,<:Any,T,Ti}) where {B,T,Ti}
+    bint(dofo::SymBasis.DoFObjects.DoFObject{B,<:Any,T}) where {B,T}
 
 Returns [`SymBasis.DigitBase.BaseInt`](@ref) corresponding to the object.
 
 # Arguments
-- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,<:Any,T,Ti}`: The object for which to
+- `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,<:Any,T}`: The object for which to
 create the base integer.
 
 # Returns
-- [`SymBasis.DigitBase.BaseInt`](@ref)`{T,Ti,B}`: The base integer type corresponding
+- [`SymBasis.DigitBase.BaseInt`](@ref)`{T,B}`: The base integer type corresponding
     to the object.
 """
-function bint(::DoFObject{B,<:Any,T,Ti}) where {B,T,Ti}
-    return BaseInt{T,Ti,B}
+function bint(::DoFObject{B,<:Any,T}) where {B,T}
+    return BaseInt{T,B}
 end
 
 base(dofo::DoFObject) = base(bint(dofo))
 valuetype(dofo::DoFObject) = valuetype(bint(dofo))
-indextype(dofo::DoFObject) = indextype(bint(dofo))
 
 function Base.length(::DoFObject{B}) where {B}
     return B
@@ -100,6 +97,6 @@ function Base.show(io::IO, ::MIME"text/plain", dofo::DoFObject)
     print(io, "  ldof: ")
     show(io, dofo.ldof)
     print(io, "\n")
-    print(io, "  index types: T=", valuetype(dofo), ", Ti=", indextype(dofo))
+    print(io, "  value type: T=", valuetype(dofo))
     return nothing
 end

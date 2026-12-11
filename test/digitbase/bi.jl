@@ -3,17 +3,17 @@ using SymBasis
 
 @testset "Tests for BaseInt" begin
     @testset "Construction of BaseInt" begin
-        b = BaseInt(10 |> UInt; base=2, Ti=Int)
+        b = BaseInt(10 |> UInt; base=2)
         @test b.value == 10
-        @test typeof(b) == BaseInt{UInt,Int,2}
+        @test typeof(b) == BaseInt{UInt,2}
 
-        b2 = BaseInt(255; base=6, Ti=Int16)
+        b2 = BaseInt(255; base=6)
         @test b2.value == 255
-        @test typeof(b2) == BaseInt{Int,Int16,6}
+        @test typeof(b2) == BaseInt{Int,6}
 
-        b3 = BaseInt(1000 |> UInt16; base=10, Ti=Int8)
+        b3 = BaseInt(1000 |> UInt16; base=10)
         @test b3.value == 1000
-        @test typeof(b3) == BaseInt{UInt16,Int8,10}
+        @test typeof(b3) == BaseInt{UInt16,10}
     end
 
     @testset "Argument validation for BaseInt" begin
@@ -22,18 +22,18 @@ using SymBasis
         # digit out of range for the base is caught at macro expansion
         @test_throws ArgumentError macroexpand(@__MODULE__, :(@bi_str "123" 3))
         # perm out of range / wrong length
-        b = BaseInt(UInt(10); base=2, Ti=Int)
+        b = BaseInt(UInt(10); base=2)
         @test_throws ArgumentError permute(b, [1, 2, 5, 3])
         @test_throws ArgumentError permute(b, [0, 1, 2, 3])
         # duplicates are not a permutation
         @test_throws ArgumentError permute(b, [1, 1, 3, 4])
-        @test_throws ArgumentError permute(BaseInt(UInt(10); base=2, Ti=Int), [1, 1, 3])
+        @test_throws ArgumentError permute(BaseInt(UInt(10); base=2), [1, 1, 3])
         @test_throws ArgumentError permute(b, vcat(1, 1, 3:70)) # > 64 digits branch
         # valid permutations (both branches) still work
-        @test permute(b, [4, 3, 2, 1]) == BaseInt(UInt(5); base=2, Ti=Int)
+        @test permute(b, [4, 3, 2, 1]) == BaseInt(UInt(5); base=2)
         @test permute(b, [1, 2, 3, 4]) == b
-        bl = BaseInt(UInt128(1) << 69; base=2, Ti=Int)
-        @test permute(bl, collect(70:-1:1)) == BaseInt(UInt128(1); base=2, Ti=Int)
+        bl = BaseInt(UInt128(1) << 69; base=2)
+        @test permute(bl, collect(70:-1:1)) == BaseInt(UInt128(1); base=2)
     end
 
     @testset "Macro bi_str for BaseInt" begin
@@ -313,7 +313,7 @@ using SymBasis
         @test cp == bi"53032"6
 
         # Edge case: underflow check when permute decreases digit value
-        d = BaseInt(UInt(1); base=10, Ti=Int)  # Value is 1 (digit at pos 1 is 1)
+        d = BaseInt(UInt(1); base=10)  # Value is 1 (digit at pos 1 is 1)
         # Permute position 1: digit 1 → digit 0 (decreasing)
         # This should work fine as 1 - 1 * 10^0 = 0 >= typemin(UInt)
         dp = permute(d, 1, [5, 0, 2, 3, 4, 1, 6, 7, 8, 9])
@@ -321,7 +321,7 @@ using SymBasis
 
         # Edge case: overflow check when permute increases digit value
         # Using UInt8 type with a value near typemax
-        e = BaseInt(UInt8(254); base=10, Ti=Int)  # Value is 254
+        e = BaseInt(UInt8(254); base=10)  # Value is 254
         # digit at position 1 is 4, position 2 is 5, position 3 is 2
         # Permute position 1: digit 4 → digit 5 (increasing by 1)
         # new_val would be 254 + 1 = 255, which is still <= typemax(UInt8) = 255
@@ -329,7 +329,7 @@ using SymBasis
         @test ep.value == 255
 
         # Edge case: overflow error when permute would exceed typemax
-        f = BaseInt(UInt8(255); base=10, Ti=Int)  # Value is 255 (max for UInt8)
+        f = BaseInt(UInt8(255); base=10)  # Value is 255 (max for UInt8)
         # digit at position 1 is 5, position 2 is 5, position 3 is 2
         # Try to permute position 1: digit 5 → digit 6 (increasing)
         # new_val would be 255 + 1 = 256 > typemax(UInt8) = 255
@@ -344,6 +344,12 @@ using SymBasis
         b = bi"10101"2
         digits_b = read(b, [1, 3, 5])
         @test digits_b == [1, 1, 1]
+
+        @test read(a, Int8(2)) == 5
+        @test read(b, Int32[1, 3, 5]) == [1, 1, 1]
+        @test read(a, Int16(2):Int16(4)) == [5, 1, 2]
+        @test flip(b, Int32[1, 3]) == bi"10000"2
+        @test write(a, UInt8(1), 6) == bi"02156"7
 
         c = bi"3456"7
         digits_c = read(c, [2, 4])
@@ -368,7 +374,7 @@ using SymBasis
         @test cw == bi"101010"4
 
         # Edge case: underflow check when write decreases digit value
-        d = BaseInt(UInt(5); base=10, Ti=Int)  # Value is 5 (digit at pos 1 is 5)
+        d = BaseInt(UInt(5); base=10)  # Value is 5 (digit at pos 1 is 5)
         # Write position 1: digit 5 → digit 0 (decreasing by 5)
         # new_val = 5 - 5 = 0 >= typemin(UInt)
         dw = write(d, 1, 0)
@@ -376,7 +382,7 @@ using SymBasis
 
         # Edge case: overflow check when write increases digit value
         # Using UInt8 type with a value near typemax
-        e = BaseInt(UInt8(245); base=10, Ti=Int)  # Value is 245
+        e = BaseInt(UInt8(245); base=10)  # Value is 245
         # digit at position 1 is 5, position 2 is 4, position 3 is 2
         # Write position 1: digit 5 → digit 9 (increasing by 4)
         # new_val = 245 + 4 = 249 <= typemax(UInt8) = 255
@@ -384,14 +390,14 @@ using SymBasis
         @test ew.value == 249
 
         # Edge case: overflow error when write would exceed typemax
-        f = BaseInt(UInt8(255); base=10, Ti=Int)  # Value is 255 (max for UInt8)
+        f = BaseInt(UInt8(255); base=10)  # Value is 255 (max for UInt8)
         # digit at position 1 is 5, position 2 is 5, position 3 is 2
         # Try to write position 1: digit 5 → digit 6 (increasing by 1)
         # new_val = 255 + 1 = 256 > typemax(UInt8) = 255
         @test_throws OverflowError write(f, 1, 6)
 
         # Edge case: another overflow test with larger delta
-        g = BaseInt(UInt8(200); base=10, Ti=Int)  # Value is 200
+        g = BaseInt(UInt8(200); base=10)  # Value is 200
         # digit at position 1 is 0, position 2 is 0, position 3 is 2
         # Try to write position 2: digit 0 → digit 9 (increasing by 90)
         # new_val = 200 + 90 = 290 > typemax(UInt8) = 255
@@ -449,7 +455,7 @@ using SymBasis
             vals = T === UInt8 ? (T(0):typemax(T)) :         # exhaustive for UInt8
                    T.(rand(UInt16, 64))                       # sampled otherwise
             for v in vals, pos in 1:6
-                b = BaseInt(T(v); base=base, Ti=Int)
+                b = BaseInt(T(v); base=base)
                 @test read(b, pos) == ref_digit(v, base, pos)
                 @test count(b, [pos], read(b, pos) % base) == 1
             end
@@ -490,7 +496,7 @@ using SymBasis
             vals = T === UInt8 ? T.(0:8:255) : T.(rand(UInt32, 40))
             ranges = [1:1, 1:4, 1:12, 2:5, 3:3, 7:20, 5:4]  # last one is empty
             for v in vals, r in ranges
-                b = BaseInt(T(v); base=base, Ti=Int)
+                b = BaseInt(T(v); base=base)
                 @test read(b, r) == read(b, collect(r))
                 @test typeof(read(b, r)) == typeof(read(b, collect(r)))
                 for d in 0:min(base-1, 3)
@@ -500,7 +506,7 @@ using SymBasis
         end
 
         # Positions past the width of the stored value read as zero on both paths.
-        b8 = BaseInt(UInt8(200); base=4, Ti=Int)
+        b8 = BaseInt(UInt8(200); base=4)
         @test read(b8, 1:10) == read(b8, collect(1:10))
         @test count(b8, 1:10, 0) == count(b8, collect(1:10), 0)
 

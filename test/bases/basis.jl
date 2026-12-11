@@ -72,9 +72,9 @@ end
 
         # Empty basis edge case.
         @test_throws ArgumentError Basis(
-            BaseInt{UInt,Int,2}[BaseInt(UInt(1); base=2)], Float64[]
+            BaseInt{UInt,2}[BaseInt(UInt(1); base=2)], Float64[]
         )
-        eb = Basis(BaseInt{UInt,Int,2}[], Float64[])
+        eb = Basis(BaseInt{UInt,2}[], Float64[])
         @test state_index(eb, BaseInt(UInt(0); base=2)) === nothing
         @test !(BaseInt(UInt(0); base=2) ∈ eb)
     end
@@ -145,7 +145,7 @@ end
         @test occursin("(norm=", plain_str)
 
         # Test with empty basis
-        empty_states = BaseInt{Int64,Int64,2}[]
+        empty_states = BaseInt{Int64,2}[]
         empty_norms = Float64[]
         empty_basis = Basis(empty_states, empty_norms)
         empty_str = sprint(show, MIME("text/plain"), empty_basis)

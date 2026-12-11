@@ -853,7 +853,7 @@ using SymBasis.Miscs: combos_spin_sum, perm_k, perm_wrapper
         @test all(isone, N_sym1.factors)
 
         # Exactly one occupancy pattern count tuple for N=4, n_particles=0.
-        dofo2 = dof_object(SpinlessFermion(T=UInt32, Ti=Int32))
+        dofo2 = dof_object(SpinlessFermion(T=UInt32))
         pnf2 = TotalSpinlessFermionicNumber(0, 4)
         N_sym2 = sym(pnf2, dofo2)
 

@@ -61,7 +61,7 @@ where $\xi_j$ is obtained from `rep_state, rep_factor = representative(b_prime_j
 To obtain the representative for an arbitrary state (and the associated representative coefficient), use [`representative`](@ref SymBasis.Bases.representative) from [`SymBasis.Bases`](@ref bases-api). It takes a state and a symmetry group and returns the corresponding representative data used to build symmetry-resolved matrix elements.
 
 For example, if you have a state $\lvert \downarrow \uparrow \uparrow \downarrow \rangle$ in a spin-1/2 chain with total magnetization symmetry ($S^z=0$ sector) and translational symmetry ($k=0$ sector), you can find its representative state and representative coefficient as follows:
-```@example
+```@example representative
 using SymBasis
 
 N = 4 # number of sites
@@ -85,6 +85,20 @@ state = bi"0110"2 # state |↓↑↑↓⟩ in binary representation
 rep_state, rep_factor = representative(state, csg)
 ```
 This returns the representative state in the specified symmetry sector, together with the representative coefficient (including symmetry-eigenvalue factors and any state-dependent phase from the symmetry action). This coefficient is the quantity needed when mapping operator-generated states back to representatives.
+
+The type of the representative coefficient is fixed by the symmetry group and is its type parameter `F`; `SymBasis.factortype` returns it:
+```@example representative
+SymBasis.factortype(sg_Sz), SymBasis.factortype(csg)
+```
+A group that only restricts the states, such as total magnetization, has the trivial coefficient `true`; a translation contributes complex ones.
+
+`SymBasis.factortype` can also be called on a basis: it then gives the type of the norms, `SymBasis.Bases.normtype(b)`, promoted with the factor type of the symmetry group of the basis. In both cases it is the type of the coefficient `representative` returns, so the element type of an operator matrix can be chosen before any matrix element is computed. The type of the norms follows from the symmetry group as well: it is `Bool` if no element of the group changes a state, as all norms are then one, and `Float64` otherwise:
+```@example representative
+b_real = basis(dofo, N, sg_Sz)
+b_complex = basis(dofo, N, csg)
+
+[(SymBasis.factortype(b), SymBasis.Bases.normtype(b)) for b in (b_real, b_complex)]
+```
 
 !!! warning
     The [`representative`](@ref SymBasis.Bases.representative) function assumes that the input state is valid within the specified symmetry sector. If the state does not belong to the symmetry sector defined by the symmetry group, the function still returns a representative state and representative coefficient, but they may not correspond to a valid state in the symmetry sector. It is the user's responsibility to ensure that the input state is consistent with the defined symmetries when using the [`representative`](@ref SymBasis.Bases.representative) function. You can use the [`is_commutative`](@ref SymBasis.Bases.is_commutative) function from the [`SymBasis.Bases`](@ref bases-api) submodule to check if the symmetries commute and thus ensure that the representative states are valid within the symmetry sector.

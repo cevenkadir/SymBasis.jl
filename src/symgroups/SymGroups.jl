@@ -2,6 +2,7 @@ module SymGroups
 
 include("symgroup.jl")
 export SymGroup, CombSymGroup
+export factortype
 
 include("predefined_funcs/general.jl")
 export AbstractSymSpec

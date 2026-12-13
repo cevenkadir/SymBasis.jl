@@ -1811,6 +1811,69 @@ end
         @test length(basis_states(basis(dof_object(Spin(1 // 2; T=UInt16)), 15))) == 2^15
     end
 
+    @testset "norm type and factor type of a basis" begin
+        using SymBasis: factortype
+        using SymBasis.Bases: normtype
+
+        spin = dof_object(Spin(1 // 2))
+        sz = sym(TotalMagnetization(0, 4), spin)
+        tr = sym(Translational(0, [2, 3, 4, 1]), spin)
+        pr = sym(SpatialReflection(-1, [4, 3, 2, 1]), spin)
+
+        # (basis, norm type, factor type)
+        for (b, T_n, F) in (
+            (basis(spin, 4), Float64, Float64),
+            (basis(spin, 4; norm_type=Float32), Float32, Float32),
+            (basis(spin, 4, sz), Float64, Float64),
+            (basis(spin, 4, sz; norm_type=Int), Int, Int),
+            (basis(spin, 4, pr), Float64, Float64),
+            (basis(spin, 4, sz ∘ tr), Float64, ComplexF64),
+            (basis(spin, 4, sz; norm_type=Float32), Float32, Float32),
+            (basis(spin, 4, tr; norm_type=Float32), Float64, ComplexF64),
+        )
+            @test normtype(b) == eltype(b.norms) == T_n
+            @test factortype(b) == F
+            @test all(>(0), b.norms)
+            @test @inferred(representative(bi"0110"2, b))[2] isa F
+        end
+
+        for sg in (sz, tr, pr, sz ∘ pr, sz ∘ tr), norm_type in (Int, Float32, Float64)
+            b = basis(spin, 4, sg; norm_type=norm_type)
+            @test factortype(b) == promote_type(normtype(b), factortype(sg))
+            @test promote_type(normtype(b), norm_type) == normtype(b)
+            @test b.norms ≈ basis(spin, 4, sg; norm_type=Float64).norms
+            for state in basis_states(basis(spin, 4))
+                @test representative(state, b)[2] isa factortype(b)
+                @test representative(state, sg)[2] isa factortype(sg)
+            end
+        end
+
+        states = basis_states(basis(spin, 4, sz ∘ tr))
+        norms = ones(Float32, length(states))
+        for (b, F) in (
+            (Basis(states, norms), Float32),
+            (Basis(states, norms, sz), Float32),
+            (Basis(states, norms, tr), ComplexF64),
+        )
+            @test normtype(b) == Float32
+            @test factortype(b) == F
+            @test @inferred(representative(bi"0110"2, b))[2] isa F
+        end
+
+        unstable_phase(_, state) = isodd(state.value) ? 1 : 1im
+        sg_unstable = SymGroup(
+            spin, [(; N0=2, N1=2, N=4)], check_Ns, apply_Ns, unstable_phase, [1], 4
+        )
+        b_unstable = basis(spin, 4, sg_unstable)
+        @test isconcretetype(factortype(b_unstable))
+        @test representative(bi"0011"2, b_unstable)[2] isa factortype(b_unstable)
+
+        @test_throws ArgumentError basis(spin, 4; norm_type=ComplexF64)
+        @test_throws ArgumentError basis(spin, 4, sz; norm_type=ComplexF64)
+        @test_throws ArgumentError basis(spin, 4, sz ∘ tr; norm_type=ComplexF64)
+        @test_throws ArgumentError basis(spin, 4; norm_type=Real)
+        @test_throws ArgumentError basis(spin, 4, sz; norm_type=Real)
+    end
     @testset "is_commutative without a CombSymGroup" begin
         # No symmetry group, or a single `SymGroup`: trivially commutative (used to throw a
         # `MethodError`).

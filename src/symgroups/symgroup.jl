@@ -450,13 +450,17 @@ _normalize(csg::CombSymGroup) = (csg.cycles, csg.check, csg.apply, csg.phase, cs
 
 """
     factortype(sg)
+    factortype(b)
 
-Return the type of the factor [`SymBasis.Bases.representative`](@ref) returns for the
-[`SymBasis.SymGroups.SymGroup`](@ref) or [`SymBasis.SymGroups.CombSymGroup`](@ref) `sg`:
-`representative(state, sg)[2] isa factortype(sg)` holds for every state.
+Return the type of the factor [`SymBasis.Bases.representative`](@ref) returns for a
+symmetry group `sg` or a basis `b`: `representative(state, x)[2] isa factortype(x)` holds
+for every state.
 
-It is the type parameter `F` of `sg`: the type of the product of an entry of `sg.factors`
-with the values of its phase function(s).
+For a [`SymBasis.SymGroups.SymGroup`](@ref) or [`SymBasis.SymGroups.CombSymGroup`](@ref) it
+is the type parameter `F`: the type of the product of an entry of `sg.factors` with the
+values of its phase function(s). For a [`SymBasis.Bases.Basis`](@ref) it is the type of its
+norms, [`SymBasis.Bases.normtype`](@ref)`(b)`, promoted with the factor type of `b.sg` if
+there is one.
 """
 factortype(::SymGroup{<:Any,<:Any,<:Any,F}) where {F} = F
 factortype(::CombSymGroup{<:Any,<:Any,<:Any,F}) where {F} = F

@@ -231,7 +231,7 @@ function sym(ss::TotalMagnetization, dofo::DoFObject{B}) where {B}
         check_Ns,
         apply_Ns,
         phase_unity,
-        ones(length(cyclesₛ)),
+        ones(Bool, length(cyclesₛ)),
         ss.N,
     )
 
@@ -348,7 +348,7 @@ function sym(ss::SpinMultipole, dofo::DoFObject)
         check_multipole,
         apply_multipole,
         phase_unity,
-        ones(1),
+        ones(Bool, 1),
         ss.N,
     )
 

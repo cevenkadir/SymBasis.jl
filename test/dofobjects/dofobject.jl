@@ -89,7 +89,7 @@ using SymBasis
         b = basis(dofo, 2)
         @test SymBasis.base(b) == 3
         @test SymBasis.valuetype(b) == UInt16
-        @test SymBasis.Bases.normtype(b) == Float64
+        @test SymBasis.Bases.normtype(b) == Bool
     end
 
     @testset "Base.show for DoFObject" begin

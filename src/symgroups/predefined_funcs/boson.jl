@@ -64,7 +64,7 @@ function sym(ss::TotalBosonicNumber, dofo::DoFObject{B}) where {B}
         check_Ns,
         apply_Ns,
         phase_unity,
-        ones(length(cyclesₛ)),
+        ones(Bool, length(cyclesₛ)),
         ss.N,
     )
 

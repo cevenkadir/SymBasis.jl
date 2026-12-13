@@ -187,7 +187,7 @@ function sym(ss::TotalSpinlessFermionicNumber, dofo::DoFObject)
         check_Ns,
         apply_Ns,
         phase_unity,
-        ones(length(all_spinless_fermion_sumₛ)),
+        ones(Bool, length(all_spinless_fermion_sumₛ)),
         ss.N,
     )
 
@@ -278,7 +278,7 @@ function sym(ss::TotalSpinfulFermionicNumber, dofo::DoFObject{B}) where {B}
         check_Ns,
         apply_Ns,
         phase_unity,
-        ones(length(cyclesₛ)),
+        ones(Bool, length(cyclesₛ)),
         ss.N,
     )
 

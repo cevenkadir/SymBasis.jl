@@ -9,6 +9,9 @@ An abstract type for symmetry groups acting on a DoF-object. Its concrete subtyp
 """
 abstract type AbstractSymmetryGroup end
 
+# Whether the function `apply` of a symmetry group leaves every state unchanged.
+_is_identity(::Function) = false
+
 # Type of the product of a factor of type `F` with the values the `phases` return for cycles
 # of the types in the tuple type `C` and states of type `S`. `Any` if `C` and `phases`
 # differ in length.

@@ -466,6 +466,8 @@ function apply_Ns(::NamedTuple{<:Any,<:Tuple{WeightedCounts,Integer}}, state::Ba
     return state
 end
 
+_is_identity(::typeof(apply_Ns)) = true
+
 # Backward-compatible Unicode aliases (the ASCII names are the public API).
 const check_Nₛ = check_Ns
 const apply_Nₛ = apply_Ns

@@ -129,6 +129,8 @@ function apply_multipole(::NamedTuple, state::BaseInt)
     return state
 end
 
+_is_identity(::typeof(apply_multipole)) = true
+
 # END -- check and apply functions for predefined symmetries
 
 # START -- predefined symmetry group wrappers for end users

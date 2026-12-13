@@ -2,7 +2,7 @@
 using SymBasis.DigitBase: BaseInt, BaseIntRange, base_number_to_string, _max_value
 using SymBasis.SymGroups:
     AbstractSymmetryGroup, SymGroup, CombSymGroup, _apply_all, _apply_phase_all,
-    _candidate_states, apply_Ns
+    _candidate_states, _is_identity, apply_Ns
 using SymBasis.DoFObjects: DoFObject, bint
 using OrderedCollections: OrderedDict
 import SymBasis.DigitBase: base, valuetype
@@ -204,16 +204,22 @@ function Base.summary(io::IO, b::Basis{T}) where {T}
     print(io, "Basis{$T,$(normtype(b))} with ", length(basis_states(b)), " states")
 end
 
+# Whether the norms are shown. Norms of type `Bool` are all one.
+_shows_norms(b::Basis) = normtype(b) !== Bool
+
 function Base.show(io::IO, b::Basis{T}) where {T}
     compact = get(io, :compact, false)
     print(io, "Basis{$T,$(normtype(b))}(")
     if compact
-        print(io, "states=", length(basis_states(b)), ", norms=", length(b.norms))
+        print(io, "states=", length(basis_states(b)))
+        _shows_norms(b) && print(io, ", norms=", length(b.norms))
     else
         print(io, "\n\tstates = ")
         show(io, basis_states(b))
-        print(io, ",\n\tnorms  = ")
-        show(io, b.norms)
+        if _shows_norms(b)
+            print(io, ",\n\tnorms  = ")
+            show(io, b.norms)
+        end
         print(io, "\n")
     end
     print(io, ")")
@@ -229,13 +235,14 @@ function Base.show(io::IO, ::MIME"text/plain", b::Basis{T}) where {T}
     ind2 = "    "
 
     println(io, ind, "states: ", typeof(basis_states(b)))
-    println(io, ind, "norms : ", typeof(b.norms))
+    _shows_norms(b) && println(io, ind, "norms : ", typeof(b.norms))
     println(io, ind, "symmetry group: ", typeof(b.sg))
 
     n == 0 && return nothing
 
     m = min(n, get(io, :limit, true) ? 10 : n)
-    println(io, ind, "first $(m) state$(m == 1 ? "" : "s")/norm$(m == 1 ? "" : "s"):")
+    plural = m == 1 ? "" : "s"
+    println(io, ind, "first $m state$plural", _shows_norms(b) ? "/norm$plural:" : ":")
 
     st_strs = [sprint(show, basis_states(b)[i]) for i in 1:m]
     wmax = maximum(textwidth.(st_strs))
@@ -244,10 +251,13 @@ function Base.show(io::IO, ::MIME"text/plain", b::Basis{T}) where {T}
     for i in 1:m
         s = st_strs[i]
         print(io, ind2, s)
-        print(io, ' '^max(gap, wmax - textwidth(s) + gap))
-        print(io, "(norm=")
-        show(io, b.norms[i])
-        println(io, ")")
+        if _shows_norms(b)
+            print(io, ' '^max(gap, wmax - textwidth(s) + gap))
+            print(io, "(norm=")
+            show(io, b.norms[i])
+            print(io, ")")
+        end
+        println(io)
     end
 
     if m < n
@@ -258,7 +268,7 @@ function Base.show(io::IO, ::MIME"text/plain", b::Basis{T}) where {T}
 end
 
 """
-    basis(dofo::DoFObject, N::Integer; norm_type::Type=Float64, is_sorted::Bool=false)
+    basis(dofo::DoFObject, N::Integer; norm_type::Type=Bool, is_sorted::Bool=false)
 
 Generates the full basis for a DoF-object without symmetry considerations.
 
@@ -268,14 +278,15 @@ Generates the full basis for a DoF-object without symmetry considerations.
 - `N::Integer`: The number of sites.
 
 # Keyword Arguments
-- `norm_type::Type=Float64`: The real type the norms are stored in.
+- `norm_type::Type=Bool`: The real type the norms are stored in. All norms of a basis
+    without symmetries are one.
 - `is_sorted::Bool=false`: Retained for backwards compatibility and has no effect: the
     states are enumerated in ascending order, so the returned basis is always sorted.
 
 # Returns
 - [`SymBasis.Bases.Basis`](@ref): The generated basis.
 """
-function basis(dofo::DoFObject, N::Integer; norm_type::Type=Float64, is_sorted::Bool=false)
+function basis(dofo::DoFObject, N::Integer; norm_type::Type=Bool, is_sorted::Bool=false)
     _check_norm_type(norm_type)
     TB = bint(dofo)
     states = collect(TB(0):TB(_max_value(valuetype(TB), Val(base(TB)), N)))
@@ -532,10 +543,20 @@ function _scan_chunks(
 end
 
 # Concatenate the `(states, norms)` pairs `_scan_chunks` produced for `basis`.
-function _join_chunks(results, ::Type{S}, ::Type{N}) where {S,N}
+function _join_chunks(
+    results, ::Type{S}, ::Type{N}
+)::Tuple{Vector{S},Vector{N}} where {S,N}
     isempty(results) && return S[], N[]
     length(results) == 1 && return results[1][1], results[1][2]
     return vcat((r[1] for r in results)...), vcat((r[2] for r in results)...)
+end
+
+_convert_norms(::Type{T_n}, norms::Vector{T_n}) where {T_n} = norms
+function _convert_norms(::Type{T_n}, norms::Vector) where {T_n}
+    all(<=(typemax(T_n)), norms) || throw(
+        ArgumentError("the norms do not fit in $T_n, use a wider norm_type")
+    )
+    return convert(Vector{T_n}, norms)
 end
 
 function _basis_impl_csg(
@@ -543,8 +564,9 @@ function _basis_impl_csg(
     csg::CombSymGroup,
     dim_elems::Tuple,
     F₀::T_F,
+    ::Type{T_n},
     skip_dim::Val,
-) where {T,B,T_F<:Number}
+) where {T,B,T_F<:Number,T_n}
     norm_tolerance = _norm_tolerance(real(T_F))
     n_cycles = length(csg.cycles)
     checks = csg.check
@@ -586,7 +608,7 @@ function _basis_impl_csg(
     states, norms = _join_chunks(results, BaseInt{T,B}, real(T_F))
 
     # Ascending by construction: ordered scan + order-preserving chunk concatenation.
-    return Basis(states, norms, csg)
+    return Basis(states, _convert_norms(T_n, norms), csg)
 end
 
 function _basis_impl(
@@ -594,9 +616,10 @@ function _basis_impl(
     n_cycles::Int,
     sg::AbstractSymmetryGroup,
     F₀::T_F,
+    ::Type{T_n},
     get_temp_state,
     get_phase,
-) where {T,B,T_F<:Number}
+) where {T,B,T_F<:Number,T_n}
     norm_tolerance = _norm_tolerance(real(T_F))
     results = _scan_chunks(all_bints, n_cycles) do chunk
         local_norms = real(T_F)[]
@@ -654,15 +677,31 @@ function _basis_impl(
     # `all_bints` is scanned in ascending order (a range, or a pre-sorted candidate
     # vector) and chunk concatenation preserves that order, so the output is already
     # sorted and `is_sorted` needs no extra work.
-    return Basis(states, norms, sg)
+    return Basis(states, _convert_norms(T_n, norms), sg)
 end
 
 _norm_tolerance(::Type{R}) where {R<:AbstractFloat} = eps(R)
 _norm_tolerance(::Type{R}) where {R<:Real} = zero(R)
 
+# Norm type of a basis whose symmetry group is `sg`, unless another one is asked for.
+_default_norm_type(sg::SymGroup) = _is_identity(sg.apply) ? Bool : Float64
+_default_norm_type(csg::CombSymGroup) = all(_is_identity, csg.apply) ? Bool : Float64
+
 function _check_norm_type(norm_type::Type)
     isconcretetype(norm_type) && norm_type <: Real || throw(
         ArgumentError("norm_type must be a concrete real number type, got $norm_type")
+    )
+    return nothing
+end
+
+function _check_norms_fit(::Type{T_F}, n_cycles::Integer) where {T_F}
+    R = real(T_F)
+    R <: Integer && isbitstype(R) || return nothing
+    typemax(R) >= n_cycles^2 || throw(
+        ArgumentError(
+            "the norms of a symmetry group with $n_cycles elements can overflow $R, " *
+            "use a wider norm_type",
+        ),
     )
     return nothing
 end
@@ -672,7 +711,7 @@ end
         dofo::DoFObject{B,T_s,T},
         N::Integer,
         sg::SymGroup{B,T_s,T};
-        norm_type::Type=Float64,
+        norm_type::Type=_default_norm_type(sg),
         is_sorted::Bool=false
     ) where {T,B,T_s}
 
@@ -686,9 +725,10 @@ Generates the symmetry-resolved basis for a DoF-object under the action of a sym
     resolved.
 
 # Keyword Arguments
-- `norm_type::Type=Float64`: The narrowest real type for the norms. They are stored in the
-    real type of `norm_type` promoted with the factor type of the symmetry group, see
-    [`normtype`](@ref).
+- `norm_type::Type`: The narrowest real type for the norms. They are stored in the real
+    type of `norm_type` promoted with the factor type of the symmetry group, see
+    [`normtype`](@ref). It defaults to `Bool` if no element of `sg` changes a state, as
+    all norms are then assumed to be one, and to `Float64` otherwise.
 - `is_sorted::Bool=false`: Retained for backwards compatibility and has no effect: the
     states are enumerated in ascending order, so the returned basis is always sorted.
 
@@ -699,11 +739,14 @@ function basis(
     ::DoFObject{B,T_s,T},
     N::Integer,
     sg::SymGroup{B,T_s,T};
-    norm_type::Type=Float64,
+    norm_type::Type=_default_norm_type(sg),
     is_sorted::Bool=false,
 ) where {T,B,T_s}
     _check_norm_type(norm_type)
-    F₀ = zero(_basis_factortype(norm_type, sg))
+    T_F = _basis_factortype(norm_type, sg)
+    T_n = real(T_F)
+    F₀ = zero(Base.promote_op(+, T_F, T_F))
+    _check_norms_fit(typeof(F₀), length(sg.cycles))
     c = true
     candidates = _candidate_states(sg.check, sg.cycles, BaseInt{T,B}, N)
     all_bints =
@@ -719,7 +762,7 @@ function basis(
     # Branching, rather than picking a closure with `?:`, keeps each call type-stable.
     if _candidates_satisfy_check(sg.apply, sg.cycles, candidates)
         return _basis_impl(
-            all_bints, length(sg.cycles), sg, F₀,
+            all_bints, length(sg.cycles), sg, F₀, T_n,
             (idx, state₀) -> (true, sg.apply(sg.cycles[idx], state₀)),
             get_phase,
         )
@@ -736,6 +779,7 @@ function basis(
         length(sg.cycles),
         sg,
         F₀,
+        T_n,
         get_temp_state,
         get_phase,
     )
@@ -746,7 +790,7 @@ end
         dofo::DoFObject{B,T_s,T},
         N::Integer,
         csg::CombSymGroup{B,T_s,T};
-        norm_type::Type=Float64,
+        norm_type::Type=_default_norm_type(csg),
         is_sorted::Bool=false
     ) where {T,B,T_s}
 
@@ -761,9 +805,10 @@ Generates the symmetry-resolved basis for a DoF-object under the action of a com
     group to be resolved.
 
 # Keyword Arguments
-- `norm_type::Type=Float64`: The narrowest real type for the norms. They are stored in the
-    real type of `norm_type` promoted with the factor type of the symmetry group, see
-    [`normtype`](@ref).
+- `norm_type::Type`: The narrowest real type for the norms. They are stored in the real
+    type of `norm_type` promoted with the factor type of the symmetry group, see
+    [`normtype`](@ref). It defaults to `Bool` if no element of `csg` changes a state, as
+    all norms are then assumed to be one, and to `Float64` otherwise.
 - `is_sorted::Bool=false`: Retained for backwards compatibility and has no effect: the
     states are enumerated in ascending order, so the returned basis is always sorted.
 
@@ -774,17 +819,20 @@ function basis(
     ::DoFObject{B,T_s,T},
     N::Integer,
     csg::CombSymGroup{B,T_s,T};
-    norm_type::Type=Float64,
+    norm_type::Type=_default_norm_type(csg),
     is_sorted::Bool=false,
 ) where {T,B,T_s}
     _check_norm_type(norm_type)
-    F₀ = zero(_basis_factortype(norm_type, csg))
+    T_F = _basis_factortype(norm_type, csg)
+    T_n = real(T_F)
+    F₀ = zero(Base.promote_op(+, T_F, T_F))
+    _check_norms_fit(typeof(F₀), length(csg.cycles))
 
     # An empty constituent sector (e.g. an unreachable total magnetization) leaves the
     # whole cycle product empty. There are then no basis states, and the enumeration
     # below would index into a zero-sized dimension. This mirrors the single-`SymGroup`
     # path, where an empty candidate set already yields an empty basis.
-    isempty(csg.cycles) && return Basis(BaseInt{T,B}[], real(typeof(F₀))[], csg)
+    isempty(csg.cycles) && return Basis(BaseInt{T,B}[], T_n[], csg)
 
     # Per-dimension distinct symmetry elements, recovered once from the cycle product.
     dim_elems = _dim_elements(csg.cycles)
@@ -815,7 +863,7 @@ function basis(
         ) ? cand_dim : 0
 
     return _basis_impl_csg(
-        all_bints, csg, dim_elems, F₀, Val(skip_dim)
+        all_bints, csg, dim_elems, F₀, T_n, Val(skip_dim)
     )
 end
 

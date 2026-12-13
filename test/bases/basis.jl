@@ -124,25 +124,34 @@ end
         @test occursin("states", summary_str)
 
         # Test Base.show with compact mode
-        compact_str = sprint(show, b; context=:compact => true)
+        b_float = Basis(basis_states(b), ones(length(b.norms)))
+        compact_str = sprint(show, b_float; context=:compact => true)
         @test occursin("Basis", compact_str)
         @test occursin("states=$(length(basis_states(b)))", compact_str)
         @test occursin("norms=$(length(b.norms))", compact_str)
 
         # Test Base.show without compact mode
-        full_str = sprint(show, b)
+        full_str = sprint(show, b_float)
         @test occursin("Basis", full_str)
         @test occursin("states =", full_str)
         @test occursin("norms  =", full_str)
 
         # Test Base.show with MIME"text/plain" for regular basis
-        plain_str = sprint(show, MIME("text/plain"), b)
+        plain_str = sprint(show, MIME("text/plain"), b_float)
         @test occursin("Basis", plain_str)
         @test occursin("with $(length(basis_states(b))) states", plain_str)
         @test occursin("states:", plain_str)
         @test occursin("norms :", plain_str)
-        @test occursin("first", plain_str)
+        @test occursin("first 4 states/norms:", plain_str)
         @test occursin("(norm=", plain_str)
+
+        # Test that norms of type `Bool` are not shown
+        bool_str = sprint(show, MIME("text/plain"), b)
+        @test occursin("first 4 states:", bool_str)
+        @test all(s -> occursin(sprint(show, s), bool_str), basis_states(b))
+        for str in (bool_str, sprint(show, b), sprint(show, b; context=:compact => true))
+            @test !occursin("norm", str)
+        end
 
         # Test with empty basis
         empty_states = BaseInt{Int64,2}[]
@@ -168,7 +177,7 @@ end
         b_single = basis(dofo, N_single; is_sorted=true)
         single_str = sprint(show, MIME("text/plain"), b_single)
         @test occursin("with 2 states", single_str)
-        @test occursin("first 2 states/norms:", single_str)
+        @test occursin("first 2 states:", single_str)
     end
 
     @testset "isequal, == and hash for Basis" begin
@@ -1822,13 +1831,17 @@ end
 
         # (basis, norm type, factor type)
         for (b, T_n, F) in (
-            (basis(spin, 4), Float64, Float64),
-            (basis(spin, 4; norm_type=Float32), Float32, Float32),
-            (basis(spin, 4, sz), Float64, Float64),
+            (basis(spin, 4), Bool, Bool),
+            (basis(spin, 4; norm_type=Float64), Float64, Float64),
+            (basis(spin, 4, sz), Bool, Bool),
+            (basis(spin, 4, sz ∘ sz), Bool, Bool),
             (basis(spin, 4, sz; norm_type=Int), Int, Int),
             (basis(spin, 4, pr), Float64, Float64),
+            (basis(spin, 4, sz ∘ pr), Float64, Float64),
+            (basis(spin, 4, pr; norm_type=Int), Int, Int),
             (basis(spin, 4, sz ∘ tr), Float64, ComplexF64),
             (basis(spin, 4, sz; norm_type=Float32), Float32, Float32),
+            (basis(spin, 4, sz ∘ sz; norm_type=Float64), Float64, Float64),
             (basis(spin, 4, tr; norm_type=Float32), Float64, ComplexF64),
         )
             @test normtype(b) == eltype(b.norms) == T_n
@@ -1837,7 +1850,7 @@ end
             @test @inferred(representative(bi"0110"2, b))[2] isa F
         end
 
-        for sg in (sz, tr, pr, sz ∘ pr, sz ∘ tr), norm_type in (Int, Float32, Float64)
+        for sg in (sz, tr, pr, sz ∘ pr, sz ∘ tr), norm_type in (Bool, Int, Float32, Float64)
             b = basis(spin, 4, sg; norm_type=norm_type)
             @test factortype(b) == promote_type(normtype(b), factortype(sg))
             @test promote_type(normtype(b), norm_type) == normtype(b)
@@ -1847,6 +1860,37 @@ end
                 @test representative(state, sg)[2] isa factortype(sg)
             end
         end
+
+        mp = sym(SpinMultipole(0, collect(1:4), 4), spin)
+        for (sg, T_n) in (
+            (sz, Bool), (mp, Bool), (sz ∘ mp, Bool),
+            (tr, Float64), (pr, Float64), (sz ∘ pr, Float64), (sz ∘ tr ∘ pr, Float64),
+        )
+            @test normtype(@inferred(basis(spin, 4, sg))) == T_n
+        end
+        @test normtype(@inferred(basis(spin, 4))) == Bool
+
+        # the norms of this group with `Bool` factors do not fit in `Bool`
+        perms = [(; perm=circshift(1:4, -r)) for r in 0:3]
+        sg_bool = SymGroup(spin, perms, check_perm, apply_perm, ones(Bool, 4), 4)
+        for b_bool in (basis(spin, 4, sg_bool), basis(spin, 4, sz ∘ sg_bool))
+            @test normtype(b_bool) == factortype(b_bool) == Float64
+        end
+        @test basis(spin, 4, sg_bool).norms ≈ basis(spin, 4, tr).norms
+        @test_throws ArgumentError basis(spin, 4, sg_bool; norm_type=Bool)
+        @test_throws ArgumentError basis(spin, 4, sz ∘ sg_bool; norm_type=Bool)
+
+        perms12 = [(; perm=circshift(1:12, -r)) for r in 0:11]
+        sg_bool12 = SymGroup(spin, perms12, check_perm, apply_perm, ones(Bool, 12), 12)
+        sg_int8 = SymGroup(spin, perms12, check_perm, apply_perm, ones(Int8, 12), 12)
+        sz12 = sym(TotalMagnetization(0, 12), spin)
+        @test_throws ArgumentError basis(spin, 12, sg_int8; norm_type=Int8)
+        @test_throws ArgumentError basis(spin, 12, sz12 ∘ sg_int8; norm_type=Int8)
+        @test normtype(basis(spin, 12, sg_int8)) == Float64
+        @test_throws ArgumentError basis(spin, 12, sg_bool12; norm_type=Int8)
+        b_uint8 = basis(spin, 12, sg_bool12; norm_type=UInt8)
+        @test normtype(b_uint8) == UInt8
+        @test b_uint8.norms ≈ basis(spin, 12, sg_bool12).norms
 
         states = basis_states(basis(spin, 4, sz ∘ tr))
         norms = ones(Float32, length(states))

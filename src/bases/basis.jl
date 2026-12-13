@@ -6,7 +6,7 @@ using SymBasis.SymGroups:
 using SymBasis.DoFObjects: DoFObject, bint
 using OrderedCollections: OrderedDict
 import SymBasis.DigitBase: base, valuetype
-using SymBasis.SymGroups: factortype
+import SymBasis.SymGroups: factortype
 
 """
     Basis{T,T_n<:Number,T_sg}
@@ -36,7 +36,9 @@ still readable as `b.states`, but this is deprecated.
 
 # Type parameters
 - `T`: The element type of `states`.
-- `T_n<:Number`: The element type of `norms`.
+- `T_n<:Number`: The element type of `norms`, see [`normtype`](@ref). Promoted with the
+    factor type of the symmetry group it gives the factor type of the basis, see
+    [`SymBasis.SymGroups.factortype`](@ref).
 - `T_sg`: The concrete type of the `sg` field. It exists only to keep the field type
     concrete, so that field access is inferable and code using a `Basis` is specialized. It
     is inferred by the constructor and is not meant to be chosen by users.
@@ -120,7 +122,16 @@ valuetype(b::Basis) = valuetype(eltype(basis_states(b)))
 
 Return the element type of the norms of the basis `b`.
 """
-normtype(b::Basis) = eltype(b.norms)
+normtype(::Basis{<:Any,T_n}) where {T_n} = T_n
+
+factortype(b::Basis) = _basis_factortype(normtype(b), b.sg)
+
+# Factor type of a basis with norms of type `T_n` and symmetry group `sg`.
+_basis_factortype(::Type{T_n}, ::Nothing) where {T_n} = T_n
+function _basis_factortype(::Type{T_n}, sg::AbstractSymmetryGroup) where {T_n}
+    F = factortype(sg)
+    return promote_type(T_n, isconcretetype(F) ? F : ComplexF64)
+end
 
 function Base.isequal(b1::Basis{T,T_n}, b2::Basis{T,T_n}) where {T,T_n}
     return isequal(basis_states(b1), basis_states(b2)) && isequal(b1.norms, b2.norms) &&
@@ -257,8 +268,7 @@ Generates the full basis for a DoF-object without symmetry considerations.
 - `N::Integer`: The number of sites.
 
 # Keyword Arguments
-- `norm_type::Type=Float64`: The data type for the norms of the basis states. Default is
-    `Float64`.
+- `norm_type::Type=Float64`: The real type the norms are stored in.
 - `is_sorted::Bool=false`: Retained for backwards compatibility and has no effect: the
     states are enumerated in ascending order, so the returned basis is always sorted.
 
@@ -266,6 +276,7 @@ Generates the full basis for a DoF-object without symmetry considerations.
 - [`SymBasis.Bases.Basis`](@ref): The generated basis.
 """
 function basis(dofo::DoFObject, N::Integer; norm_type::Type=Float64, is_sorted::Bool=false)
+    _check_norm_type(norm_type)
     TB = bint(dofo)
     states = collect(TB(0):TB(_max_value(valuetype(TB), Val(base(TB)), N)))
     norms = ones(norm_type, length(states))
@@ -476,7 +487,8 @@ end
             es = ($([:(elems[$i][ksel[$i]]) for i in 1:D]...),)
             # `factors` has the shape of the cycle product (checked by the `CombSymGroup`
             # constructor) and `ksel` indexes the per-dimension elements, so it is in range.
-            F += factors[ksel...] * last(_apply_phase_all(applys, phases, es, state₀, 1))
+            F += factors[ksel...] *
+                 last(_apply_phase_all(applys, phases, es, state₀, true))
         end
         return (F, false)
     end
@@ -530,10 +542,10 @@ function _basis_impl_csg(
     all_bints::Union{BaseIntRange{T,B},AbstractVector{BaseInt{T,B}}},
     csg::CombSymGroup,
     dim_elems::Tuple,
-    F₀::Complex{T_n},
-    eps_norm_type::T_n,
+    F₀::T_F,
     skip_dim::Val,
-) where {T,B,T_n<:Real}
+) where {T,B,T_F<:Number}
+    norm_tolerance = _norm_tolerance(real(T_F))
     n_cycles = length(csg.cycles)
     checks = csg.check
     applys = csg.apply
@@ -542,7 +554,7 @@ function _basis_impl_csg(
     D = length(dim_elems)
 
     results = _scan_chunks(all_bints, n_cycles) do chunk
-        local_norms = T_n[]
+        local_norms = real(T_F)[]
         local_states = BaseInt{T,B}[]
         sizehint!(local_norms, length(chunk) ÷ n_cycles + 4)
         sizehint!(local_states, length(chunk) ÷ n_cycles + 4)
@@ -562,7 +574,7 @@ function _basis_impl_csg(
             aborted && continue
 
             norm₀ = dedup.count * abs2(local_F)
-            if norm₀ > eps_norm_type
+            if norm₀ > norm_tolerance
                 push!(local_norms, norm₀)
                 push!(local_states, state₀)
             end
@@ -571,7 +583,7 @@ function _basis_impl_csg(
         (local_states, local_norms)
     end
 
-    states, norms = _join_chunks(results, BaseInt{T,B}, T_n)
+    states, norms = _join_chunks(results, BaseInt{T,B}, real(T_F))
 
     # Ascending by construction: ordered scan + order-preserving chunk concatenation.
     return Basis(states, norms, csg)
@@ -581,13 +593,13 @@ function _basis_impl(
     all_bints::Union{BaseIntRange{T,B},AbstractVector{BaseInt{T,B}}},
     n_cycles::Int,
     sg::AbstractSymmetryGroup,
-    F₀::Complex{T_n},
-    eps_norm_type::T_n,
+    F₀::T_F,
     get_temp_state,
     get_phase,
-) where {T,B,T_n<:Real}
+) where {T,B,T_F<:Number}
+    norm_tolerance = _norm_tolerance(real(T_F))
     results = _scan_chunks(all_bints, n_cycles) do chunk
-        local_norms = T_n[]
+        local_norms = real(T_F)[]
         local_states = BaseInt{T,B}[]
         sizehint!(local_norms, length(chunk) ÷ n_cycles + 4)
         sizehint!(local_states, length(chunk) ÷ n_cycles + 4)
@@ -628,7 +640,7 @@ function _basis_impl(
             end
 
             norm₀ = dedup.count * abs2(local_F)
-            if norm₀ > eps_norm_type
+            if norm₀ > norm_tolerance
                 push!(local_norms, norm₀)
                 push!(local_states, state₀)
             end
@@ -637,12 +649,22 @@ function _basis_impl(
         (local_states, local_norms)
     end
 
-    states, norms = _join_chunks(results, BaseInt{T,B}, T_n)
+    states, norms = _join_chunks(results, BaseInt{T,B}, real(T_F))
 
     # `all_bints` is scanned in ascending order (a range, or a pre-sorted candidate
     # vector) and chunk concatenation preserves that order, so the output is already
     # sorted and `is_sorted` needs no extra work.
     return Basis(states, norms, sg)
+end
+
+_norm_tolerance(::Type{R}) where {R<:AbstractFloat} = eps(R)
+_norm_tolerance(::Type{R}) where {R<:Real} = zero(R)
+
+function _check_norm_type(norm_type::Type)
+    isconcretetype(norm_type) && norm_type <: Real || throw(
+        ArgumentError("norm_type must be a concrete real number type, got $norm_type")
+    )
+    return nothing
 end
 
 """
@@ -664,8 +686,9 @@ Generates the symmetry-resolved basis for a DoF-object under the action of a sym
     resolved.
 
 # Keyword Arguments
-- `norm_type::Type=Float64`: The data type for the norms of the basis states. Default is
-    `Float64`.
+- `norm_type::Type=Float64`: The narrowest real type for the norms. They are stored in the
+    real type of `norm_type` promoted with the factor type of the symmetry group, see
+    [`normtype`](@ref).
 - `is_sorted::Bool=false`: Retained for backwards compatibility and has no effect: the
     states are enumerated in ascending order, so the returned basis is always sorted.
 
@@ -679,8 +702,8 @@ function basis(
     norm_type::Type=Float64,
     is_sorted::Bool=false,
 ) where {T,B,T_s}
-    F₀ = zero(Complex{norm_type})
-    eps_norm_type = eps(norm_type)
+    _check_norm_type(norm_type)
+    F₀ = zero(_basis_factortype(norm_type, sg))
     c = true
     candidates = _candidate_states(sg.check, sg.cycles, BaseInt{T,B}, N)
     all_bints =
@@ -696,7 +719,7 @@ function basis(
     # Branching, rather than picking a closure with `?:`, keeps each call type-stable.
     if _candidates_satisfy_check(sg.apply, sg.cycles, candidates)
         return _basis_impl(
-            all_bints, length(sg.cycles), sg, F₀, eps_norm_type,
+            all_bints, length(sg.cycles), sg, F₀,
             (idx, state₀) -> (true, sg.apply(sg.cycles[idx], state₀)),
             get_phase,
         )
@@ -713,7 +736,6 @@ function basis(
         length(sg.cycles),
         sg,
         F₀,
-        eps_norm_type,
         get_temp_state,
         get_phase,
     )
@@ -739,8 +761,9 @@ Generates the symmetry-resolved basis for a DoF-object under the action of a com
     group to be resolved.
 
 # Keyword Arguments
-- `norm_type::Type=Float64`: The data type for the norms of the basis states. Default is
-    `Float64`.
+- `norm_type::Type=Float64`: The narrowest real type for the norms. They are stored in the
+    real type of `norm_type` promoted with the factor type of the symmetry group, see
+    [`normtype`](@ref).
 - `is_sorted::Bool=false`: Retained for backwards compatibility and has no effect: the
     states are enumerated in ascending order, so the returned basis is always sorted.
 
@@ -754,14 +777,14 @@ function basis(
     norm_type::Type=Float64,
     is_sorted::Bool=false,
 ) where {T,B,T_s}
-    F₀ = zero(Complex{norm_type})
-    eps_norm_type = eps(norm_type)
+    _check_norm_type(norm_type)
+    F₀ = zero(_basis_factortype(norm_type, csg))
 
     # An empty constituent sector (e.g. an unreachable total magnetization) leaves the
     # whole cycle product empty. There are then no basis states, and the enumeration
     # below would index into a zero-sized dimension. This mirrors the single-`SymGroup`
     # path, where an empty candidate set already yields an empty basis.
-    isempty(csg.cycles) && return Basis(BaseInt{T,B}[], norm_type[], csg)
+    isempty(csg.cycles) && return Basis(BaseInt{T,B}[], real(typeof(F₀))[], csg)
 
     # Per-dimension distinct symmetry elements, recovered once from the cycle product.
     dim_elems = _dim_elements(csg.cycles)
@@ -792,7 +815,7 @@ function basis(
         ) ? cand_dim : 0
 
     return _basis_impl_csg(
-        all_bints, csg, dim_elems, F₀, eps_norm_type, Val(skip_dim)
+        all_bints, csg, dim_elems, F₀, Val(skip_dim)
     )
 end
 
@@ -1008,9 +1031,12 @@ of the symmetry group associated with the provided basis.
 
 # Returns
 - `rep_state::TB`: The representative state.
-- `rep_fac`: The corresponding factor associated with the representative state.
+- `rep_fac`: The corresponding factor associated with the representative state, of type
+    [`SymBasis.SymGroups.factortype`](@ref)`(basis)`. It is one for a basis without a
+    symmetry group.
 """
 function representative(state::TB, basis::Basis{TB,<:Any,Ts}) where {TB<:BaseInt,Ts}
-    Ts === Nothing && return state, one(normtype(basis))
-    return representative(state, basis.sg)
+    Ts === Nothing && return state, one(factortype(basis))
+    rep_state, rep_fac = representative(state, basis.sg)
+    return rep_state, convert(factortype(basis), rep_fac)
 end

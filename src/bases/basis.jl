@@ -6,6 +6,7 @@ using SymBasis.SymGroups:
 using SymBasis.DoFObjects: DoFObject, bint
 using OrderedCollections: OrderedDict
 import SymBasis.DigitBase: base, valuetype
+using SymBasis.SymGroups: factortype
 
 """
     Basis{T,T_n<:Number,T_sg}
@@ -912,7 +913,8 @@ of a symmetry group.
 
 # Returns
 - `rep_state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,B}`: The representative state.
-- `rep_fac`: The corresponding factor associated with the representative state.
+- `rep_fac`: The corresponding factor associated with the representative state, of type
+    [`SymBasis.SymGroups.factortype`](@ref)`(sg)`.
 """
 function representative(
     state::BaseInt{T,B},
@@ -938,7 +940,7 @@ function representative(
     rep_phase = sg.phase(sg.cycles[id_rep_state], state)
     rep_fac = rep_phase * sg.factors[id_rep_state]
 
-    return rep_state, rep_fac
+    return rep_state, convert(factortype(sg), rep_fac)
 end
 
 """
@@ -958,7 +960,8 @@ of a combined symmetry group.
 
 # Returns
 - `rep_state::`[`SymBasis.DigitBase.BaseInt`](@ref)`{T,B}`: The representative state.
-- `rep_fac`: The corresponding factor associated with the representative state.
+- `rep_fac`: The corresponding factor associated with the representative state, of type
+    [`SymBasis.SymGroups.factortype`](@ref)`(csg)`.
 """
 function representative(
     state::BaseInt{T,B},
@@ -988,7 +991,7 @@ function representative(
     )
     rep_fac = rep_phase * csg.factors[id_rep_state]
 
-    return rep_state, rep_fac
+    return rep_state, convert(factortype(csg), rep_fac)
 end
 
 """

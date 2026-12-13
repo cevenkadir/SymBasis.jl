@@ -1,4 +1,5 @@
 using SymBasis.DoFObjects: DoFObject
+using SymBasis.DigitBase: BaseInt
 
 """
     AbstractSymmetryGroup
@@ -8,10 +9,24 @@ An abstract type for symmetry groups acting on a DoF-object. Its concrete subtyp
 """
 abstract type AbstractSymmetryGroup end
 
-# The parameters `B`, `T_s` and `T` are user-facing. `T_c`, `F_c`, `F_a`, `F_p` and
+# Type of the product of a factor of type `F` with the values the `phases` return for cycles
+# of the types in the tuple type `C` and states of type `S`. `Any` if `C` and `phases`
+# differ in length.
+_factortype(::Type, ::Type{Tuple{}}, ::Tuple{}, ::Type{F}) where {F} = F
+function _factortype(
+    ::Type{S}, ::Type{C}, phases::Tuple{Function,Vararg{Function}}, ::Type{F}
+) where {S,C<:Tuple{NamedTuple,Vararg{NamedTuple}},F}
+    P = Base.promote_op(first(phases), fieldtype(C, 1), S)
+    return _factortype(
+        S, Base.tuple_type_tail(C), Base.tail(phases), Base.promote_op(*, F, P)
+    )
+end
+_factortype(::Type, ::Type, ::Tuple, ::Type) = Any
+
+# The parameters `B`, `T_s`, `T` and `F` are user-facing. `T_c`, `F_c`, `F_a`, `F_p` and
 # `T_fs` are storage-only: they keep the field types concrete and are inferred.
 """
-    SymGroup{B,T_s,T<:Integer}
+    SymGroup{B,T_s,T<:Integer,F}
     SymGroup(
         dofo::DoFObject{B,T_s,T},
         cycles::AbstractVector{<:NamedTuple},
@@ -31,6 +46,12 @@ apply these operations, and factors associated with each symmetry cycle.
 - `T_s`: The type of the local degrees of freedom (spin-like quantum numbers) of the
     DoF-object.
 - `T<:Integer`: The integer storage type of the encoded states.
+- `F`: The type of the factor a symmetry element contributes, i.e. of the product of an
+    entry of `factors` with the values of `phase`. It is the type of the factor
+    [`SymBasis.Bases.representative`](@ref) returns, see [`factortype`](@ref). The
+    constructor infers it from the return type of `phase`; if `phase` is not type-stable,
+    `F` is abstract and can be given explicitly instead, as in
+    `SymGroup{B,T_s,T,F}(dofo, cycles, ...)`.
 - `T_c`, `F_c`, `F_a`, `F_p`, `T_fs`: The concrete types of the `cycles`, `check`, `apply`,
     `phase` and `factors` fields. They exist only to keep the field types concrete, so that
     field access is inferable and code using a `SymGroup` is specialized. They are inferred
@@ -52,14 +73,14 @@ Each argument is stored in the field of the same name. The fields `cycles`, `che
 - `N::Integer`: The number of sites. Used to check the validity of the symmetry operations.
 
 # Returns
-- `SymGroup{B,T_s,T}`: A new `SymGroup` instance initialized with the provided
+- `SymGroup{B,T_s,T,F}`: A new `SymGroup` instance initialized with the provided
     parameters.
 
 The constructor checks that the number of cycles matches the number of factors to ensure
 consistency.
 """
 struct SymGroup{
-    B,T_s,T<:Integer,
+    B,T_s,T<:Integer,F,
     T_c<:AbstractVector{<:NamedTuple},
     F_c<:Function,F_a<:Function,F_p<:Function,
     T_fs<:AbstractVector{<:Number},
@@ -72,7 +93,7 @@ struct SymGroup{
     factors::T_fs
     N::Int
 
-    function SymGroup(
+    function SymGroup{B,T_s,T,F}(
         dofo::DoFObject{B,T_s,T},
         cycles::AbstractVector{<:NamedTuple},
         check::Function,
@@ -80,7 +101,7 @@ struct SymGroup{
         phase::Function,
         factors::AbstractVector{<:Number},
         N::Integer,
-    ) where {B,T_s,T<:Integer}
+    ) where {B,T_s,T<:Integer,F}
         length(cycles) == length(factors) ||
             throw(
                 ArgumentError(
@@ -88,12 +109,25 @@ struct SymGroup{
                 ),
             )
         return new{
-            B,T_s,T,
+            B,T_s,T,F,
             typeof(cycles),typeof(check),typeof(apply),typeof(phase),typeof(factors),
         }(
             dofo, cycles, check, apply, phase, factors, Int(N)
         )
     end
+end
+
+function SymGroup(
+    dofo::DoFObject{B,T_s,T},
+    cycles::AbstractVector{<:NamedTuple},
+    check::Function,
+    apply::Function,
+    phase::Function,
+    factors::AbstractVector{<:Number},
+    N::Integer,
+) where {B,T_s,T<:Integer}
+    F = _factortype(BaseInt{T,B}, Tuple{eltype(cycles)}, (phase,), eltype(factors))
+    return SymGroup{B,T_s,T,F}(dofo, cycles, check, apply, phase, factors, N)
 end
 
 function SymGroup(
@@ -107,10 +141,10 @@ function SymGroup(
     return SymGroup(dofo, cycles, check, apply, phase_unity, factors, N)
 end
 
-# The parameters `B`, `T_s` and `T` are user-facing. `T_c`, `F_c`, `F_a`, `F_p` and
+# The parameters `B`, `T_s`, `T` and `F` are user-facing. `T_c`, `F_c`, `F_a`, `F_p` and
 # `T_fs` are storage-only: they keep the field types concrete and are inferred.
 """
-    CombSymGroup{B,T_s,T<:Integer}
+    CombSymGroup{B,T_s,T<:Integer,F}
     CombSymGroup(
         dofo::DoFObject{B,T_s,T},
         cycles::AbstractArray{<:Tuple{Vararg{NamedTuple}}},
@@ -135,6 +169,12 @@ layout (array of vectors of named tuples, and vectors of functions) and converts
 - `T_s`: The type of the local degrees of freedom (spin-like quantum numbers) of the
     DoF-object.
 - `T<:Integer`: The integer storage type of the encoded states.
+- `F`: The type of the factor a symmetry element contributes, i.e. of the product of an
+    entry of `factors` with the values of all the `phase` functions. It is the type of
+    the factor [`SymBasis.Bases.representative`](@ref) returns, see [`factortype`](@ref). The
+    constructor infers it from the return types of `phase`; if these are not type-stable,
+    `F` is abstract and can be given explicitly instead, as in
+    `CombSymGroup{B,T_s,T,F}(dofo, cycles, ...)`.
 - `T_c`, `F_c`, `F_a`, `F_p`, `T_fs`: The concrete types of the `cycles`, `check`, `apply`,
     `phase` and `factors` fields. They exist only to keep the field types concrete, so that
     field access is inferable and the per-dimension tuple types are known to the compiler.
@@ -165,14 +205,14 @@ A legacy outer constructor also accepts the array-of-vectors/vector-of-functions
 above.
 
 # Returns
-- `CombSymGroup{B,T_s,T}`: A new `CombSymGroup` instance initialized with the
+- `CombSymGroup{B,T_s,T,F}`: A new `CombSymGroup` instance initialized with the
     provided parameters.
 
 The constructor checks that the size of cycles matches the size of factors and that the
 number of dimensions matches the number of check and apply functions to ensure consistency.
 """
 struct CombSymGroup{
-    B,T_s,T<:Integer,
+    B,T_s,T<:Integer,F,
     T_c<:AbstractArray{<:Tuple{Vararg{NamedTuple}}},
     F_c<:Tuple{Vararg{Function}},
     F_a<:Tuple{Vararg{Function}},
@@ -186,7 +226,7 @@ struct CombSymGroup{
     phase::F_p
     factors::T_fs
     N::Int
-    function CombSymGroup(
+    function CombSymGroup{B,T_s,T,F}(
         dofo::DoFObject{B,T_s,T},
         cycles::AbstractArray{<:Tuple{Vararg{NamedTuple}}},
         check::Tuple{Vararg{Function}},
@@ -194,7 +234,7 @@ struct CombSymGroup{
         phase::Tuple{Vararg{Function}},
         factors::AbstractArray{<:Number},
         N::Integer,
-    ) where {B,T_s,T<:Integer}
+    ) where {B,T_s,T<:Integer,F}
         size(cycles) == size(factors) ||
             throw(
                 ArgumentError(
@@ -220,12 +260,26 @@ struct CombSymGroup{
                 ),
             )
         return new{
-            B,T_s,T,
+            B,T_s,T,F,
             typeof(cycles),typeof(check),typeof(apply),typeof(phase),typeof(factors),
         }(
             dofo, cycles, check, apply, phase, factors, Int(N)
         )
     end
+end
+
+function CombSymGroup(
+    dofo::DoFObject{B,T_s,T},
+    cycles::AbstractArray{<:Tuple{Vararg{NamedTuple}}},
+    check::Tuple{Vararg{Function}},
+    apply::Tuple{Vararg{Function}},
+    phase::Tuple{Vararg{Function}},
+    factors::AbstractArray{<:Number},
+    N::Integer,
+) where {B,T_s,T<:Integer}
+    C = eltype(cycles)
+    F = isconcretetype(C) ? _factortype(BaseInt{T,B}, C, phase, eltype(factors)) : Any
+    return CombSymGroup{B,T_s,T,F}(dofo, cycles, check, apply, phase, factors, N)
 end
 
 # Legacy layout: cycles as an array of vectors of NamedTuples, and check/apply/phase as
@@ -322,8 +376,8 @@ function _print_kv(io::IO, key::AbstractString, val; indent::Int=2)
     return nothing
 end
 
-function Base.summary(g::SymGroup{B,T_s,T}) where {B,T_s,T}
-    "SymGroup{$(B),$(T_s),$(T),$(eltype(g.factors))} with $(length(g.cycles)) cycle(s)"
+function Base.summary(g::SymGroup{B,T_s,T,F}) where {B,T_s,T,F}
+    "SymGroup{$(B),$(T_s),$(T),$(F)} with $(length(g.cycles)) cycle(s)"
 end
 
 function Base.show(io::IO, g::SymGroup)
@@ -349,8 +403,8 @@ function Base.show(io::IO, g::SymGroup)
     return nothing
 end
 
-function Base.summary(g::CombSymGroup{B,T_s,T}) where {B,T_s,T}
-    "CombSymGroup{$(B),$(T_s),$(T),$(eltype(g.factors))} " *
+function Base.summary(g::CombSymGroup{B,T_s,T,F}) where {B,T_s,T,F}
+    "CombSymGroup{$(B),$(T_s),$(T),$(F)} " *
     "with size of cycles = $(size(g.cycles))"
 end
 
@@ -393,6 +447,19 @@ function _normalize(sg::SymGroup)
     (map(c -> (c,), sg.cycles), (sg.check,), (sg.apply,), (sg.phase,), sg.factors)
 end
 _normalize(csg::CombSymGroup) = (csg.cycles, csg.check, csg.apply, csg.phase, csg.factors)
+
+"""
+    factortype(sg)
+
+Return the type of the factor [`SymBasis.Bases.representative`](@ref) returns for the
+[`SymBasis.SymGroups.SymGroup`](@ref) or [`SymBasis.SymGroups.CombSymGroup`](@ref) `sg`:
+`representative(state, sg)[2] isa factortype(sg)` holds for every state.
+
+It is the type parameter `F` of `sg`: the type of the product of an entry of `sg.factors`
+with the values of its phase function(s).
+"""
+factortype(::SymGroup{<:Any,<:Any,<:Any,F}) where {F} = F
+factortype(::CombSymGroup{<:Any,<:Any,<:Any,F}) where {F} = F
 
 function _compose(a::AbstractSymmetryGroup, b::AbstractSymmetryGroup)
     cyclesₐ, checkₐ, applyₐ, phaseₐ, factorsₐ = _normalize(a)

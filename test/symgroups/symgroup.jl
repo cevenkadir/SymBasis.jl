@@ -278,4 +278,36 @@ using SymBasis.Miscs: perm_k
         @test contains(str_mime, "N:")
         @test contains(str_mime, "preview")
     end
+    @testset "factor type" begin
+        using SymBasis: factortype
+
+        N = 4
+        shift = mod1.((1:N) .+ 1, N)
+        spin = dof_object(Spin(1 // 2))
+        fermion = dof_object(SpinlessFermion())
+        sz = sym(TotalMagnetization(0, N), spin)
+        tr = sym(Translational(1, shift), spin)
+        pr = sym(SpatialReflection(-1, reverse(1:N)), spin)
+        pr_f = sym(SpatialReflection(-1, reverse(1:N)), fermion)
+
+        cycles = [(; N0=2, N1=2, N=4)]
+        float_phase(_, _) = 1.0f0
+        sg_float = SymGroup(spin, cycles, check_Ns, apply_Ns, float_phase, [1], 4)
+
+        state = bi"0110"2
+        for sg in (sz, tr, pr, pr_f, sg_float, sz ∘ sz, sz ∘ pr, sz ∘ tr ∘ pr)
+            @test isconcretetype(factortype(sg))
+            @test @inferred(representative(state, sg))[2] isa factortype(sg)
+        end
+        @test @inferred(sz ∘ tr) isa CombSymGroup
+
+        unstable_phase(_, state) = isodd(state.value) ? 1 : 1im
+        sg_unstable = SymGroup(spin, cycles, check_Ns, apply_Ns, unstable_phase, [1], 4)
+        sg_fixed = SymGroup{2,Rational{Int},UInt,Complex{Int}}(
+            spin, cycles, check_Ns, apply_Ns, unstable_phase, [1], 4
+        )
+        @test !isconcretetype(factortype(sg_unstable))
+        @test @inferred(representative(bi"0011"2, sg_fixed))[2] === 1 + 0im
+        @test basis(spin, 4, sg_unstable).norms ≈ basis(spin, 4, sg_fixed).norms
+    end
 end

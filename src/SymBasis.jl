@@ -47,6 +47,8 @@ include("symgroups/SymGroups.jl")
 using .SymGroups: SymGroup, CombSymGroup
 export SymGroup, CombSymGroup
 
+using .SymGroups: factortype
+
 using .SymGroups: AbstractSymSpec
 export AbstractSymSpec
 

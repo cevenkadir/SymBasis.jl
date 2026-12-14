@@ -68,6 +68,31 @@ using SymBasis
         @test c1 != c2
     end
 
+    @testset "promotion and conversion of BaseInt" begin
+        narrow = BaseInt{UInt8,3}(5)
+        wide = BaseInt{UInt64,3}(7)
+
+        @test promote(narrow, wide) === (BaseInt{UInt64,3}(5), wide)
+        @test promote(wide, narrow) === (wide, BaseInt{UInt64,3}(5))
+        @test [narrow, wide] == [BaseInt{UInt64,3}(5), wide]
+        @test eltype([narrow, wide, BaseInt{UInt128,3}(9)]) == BaseInt{UInt128,3}
+        @test promote(narrow, narrow) === (narrow, narrow)
+
+        @test convert(BaseInt{UInt64,3}, narrow) === BaseInt{UInt64,3}(5)
+        @test convert(BaseInt{UInt8,3}, wide) === BaseInt{UInt8,3}(7)
+        @test convert(BaseInt{UInt8,3}, narrow) === narrow
+        @test push!(BaseInt{UInt64,3}[], narrow) == [BaseInt{UInt64,3}(5)]
+        @test_throws InexactError convert(BaseInt{UInt8,3}, BaseInt{UInt64,3}(300))
+
+        @test one(narrow) === one(BaseInt{UInt8,3}) === BaseInt{UInt8,3}(1)
+        @test one(wide) === BaseInt{UInt64,3}(1)
+
+        other_base = BaseInt{UInt64,2}(5)
+        @test_throws ErrorException promote(narrow, other_base)
+        @test_throws MethodError convert(BaseInt{UInt64,3}, other_base)
+        @test !isconcretetype(eltype([wide, other_base]))
+    end
+
     @testset "Base.isequal for BaseInt" begin
         a1 = bi"235"6
         a2 = bi"235"6

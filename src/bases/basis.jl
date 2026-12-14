@@ -268,9 +268,15 @@ function Base.show(io::IO, ::MIME"text/plain", b::Basis{T}) where {T}
 end
 
 """
-    basis(dofo::DoFObject, N::Integer; norm_type::Type=Bool, is_sorted::Bool=false)
+    basis(
+        dofo::DoFObject,
+        N::Integer;
+        norm_type::Union{Type,Nothing}=nothing,
+        is_sorted::Bool=false
+    )
 
-Generates the full basis for a DoF-object without symmetry considerations.
+Generates the full basis for a DoF-object without symmetry considerations. All its norms are
+one and of type `Bool`.
 
 # Arguments
 - `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref): The DoF-object for which the basis is to
@@ -278,19 +284,23 @@ Generates the full basis for a DoF-object without symmetry considerations.
 - `N::Integer`: The number of sites.
 
 # Keyword Arguments
-- `norm_type::Type=Bool`: The real type the norms are stored in. All norms of a basis
-    without symmetries are one.
+- `norm_type::Union{Type,Nothing}=nothing`: Deprecated and has no effect.
 - `is_sorted::Bool=false`: Retained for backwards compatibility and has no effect: the
     states are enumerated in ascending order, so the returned basis is always sorted.
 
 # Returns
 - [`SymBasis.Bases.Basis`](@ref): The generated basis.
 """
-function basis(dofo::DoFObject, N::Integer; norm_type::Type=Bool, is_sorted::Bool=false)
-    _check_norm_type(norm_type)
+function basis(
+    dofo::DoFObject,
+    N::Integer;
+    norm_type::Union{Type,Nothing}=nothing,
+    is_sorted::Bool=false,
+)
+    _deprecate_norm_type(norm_type)
     TB = bint(dofo)
     states = collect(TB(0):TB(_max_value(valuetype(TB), Val(base(TB)), N)))
-    norms = ones(norm_type, length(states))
+    norms = ones(Bool, length(states))
     # The scan is over an ascending range, so the output is sorted by construction and
     # `is_sorted` needs no extra work.
     return Basis(states, norms)
@@ -554,7 +564,7 @@ end
 _convert_norms(::Type{T_n}, norms::Vector{T_n}) where {T_n} = norms
 function _convert_norms(::Type{T_n}, norms::Vector) where {T_n}
     all(<=(typemax(T_n)), norms) || throw(
-        ArgumentError("the norms do not fit in $T_n, use a wider norm_type")
+        ArgumentError("the norms do not fit in $T_n")
     )
     return convert(Vector{T_n}, norms)
 end
@@ -683,13 +693,15 @@ end
 _norm_tolerance(::Type{R}) where {R<:AbstractFloat} = eps(R)
 _norm_tolerance(::Type{R}) where {R<:Real} = zero(R)
 
-# Norm type of a basis whose symmetry group is `sg`, unless another one is asked for.
+# Real type the factor type of `sg` is promoted with for the norms of a basis.
 _default_norm_type(sg::SymGroup) = _is_identity(sg.apply) ? Bool : Float64
 _default_norm_type(csg::CombSymGroup) = all(_is_identity, csg.apply) ? Bool : Float64
 
-function _check_norm_type(norm_type::Type)
-    isconcretetype(norm_type) && norm_type <: Real || throw(
-        ArgumentError("norm_type must be a concrete real number type, got $norm_type")
+function _deprecate_norm_type(norm_type::Union{Type,Nothing})
+    norm_type === nothing || Base.depwarn(
+        "the keyword argument `norm_type` of `basis` is deprecated and has no effect, " *
+        "the type of the norms follows from the symmetry group.",
+        :basis,
     )
     return nothing
 end
@@ -699,8 +711,7 @@ function _check_norms_fit(::Type{T_F}, n_cycles::Integer) where {T_F}
     R <: Integer && isbitstype(R) || return nothing
     typemax(R) >= n_cycles^2 || throw(
         ArgumentError(
-            "the norms of a symmetry group with $n_cycles elements can overflow $R, " *
-            "use a wider norm_type",
+            "the norms of a symmetry group with $n_cycles elements can overflow $R"
         ),
     )
     return nothing
@@ -711,11 +722,15 @@ end
         dofo::DoFObject{B,T_s,T},
         N::Integer,
         sg::SymGroup{B,T_s,T};
-        norm_type::Type=_default_norm_type(sg),
+        norm_type::Union{Type,Nothing}=nothing,
         is_sorted::Bool=false
     ) where {T,B,T_s}
 
 Generates the symmetry-resolved basis for a DoF-object under the action of a symmetry group.
+
+The type of the norms follows from `sg`, see [`normtype`](@ref): it is the real type of
+the factor type of `sg` promoted with `Bool` if no element of `sg` changes a state, as
+all norms are then assumed to be one, and with `Float64` otherwise.
 
 # Arguments
 - `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_s,T}`: The DoF-object for which
@@ -725,25 +740,24 @@ Generates the symmetry-resolved basis for a DoF-object under the action of a sym
     resolved.
 
 # Keyword Arguments
-- `norm_type::Type`: The narrowest real type for the norms. They are stored in the real
-    type of `norm_type` promoted with the factor type of the symmetry group, see
-    [`normtype`](@ref). It defaults to `Bool` if no element of `sg` changes a state, as
-    all norms are then assumed to be one, and to `Float64` otherwise.
+- `norm_type::Union{Type,Nothing}=nothing`: Deprecated and has no effect.
 - `is_sorted::Bool=false`: Retained for backwards compatibility and has no effect: the
     states are enumerated in ascending order, so the returned basis is always sorted.
 
 # Returns
 - [`SymBasis.Bases.Basis`](@ref): The generated symmetry-resolved basis.
+
+Throws an `ArgumentError` if a norm does not fit in the type of the norms.
 """
 function basis(
     ::DoFObject{B,T_s,T},
     N::Integer,
     sg::SymGroup{B,T_s,T};
-    norm_type::Type=_default_norm_type(sg),
+    norm_type::Union{Type,Nothing}=nothing,
     is_sorted::Bool=false,
 ) where {T,B,T_s}
-    _check_norm_type(norm_type)
-    T_F = _basis_factortype(norm_type, sg)
+    _deprecate_norm_type(norm_type)
+    T_F = _basis_factortype(_default_norm_type(sg), sg)
     T_n = real(T_F)
     F₀ = zero(Base.promote_op(+, T_F, T_F))
     _check_norms_fit(typeof(F₀), length(sg.cycles))
@@ -790,12 +804,16 @@ end
         dofo::DoFObject{B,T_s,T},
         N::Integer,
         csg::CombSymGroup{B,T_s,T};
-        norm_type::Type=_default_norm_type(csg),
+        norm_type::Union{Type,Nothing}=nothing,
         is_sorted::Bool=false
     ) where {T,B,T_s}
 
 Generates the symmetry-resolved basis for a DoF-object under the action of a combined
     symmetry group.
+
+The type of the norms follows from `csg`, see [`normtype`](@ref): it is the real type of
+the factor type of `csg` promoted with `Bool` if no element of `csg` changes a state, as
+all norms are then assumed to be one, and with `Float64` otherwise.
 
 # Arguments
 - `dofo::`[`SymBasis.DoFObjects.DoFObject`](@ref)`{B,T_s,T}`: The DoF-object for which
@@ -805,25 +823,24 @@ Generates the symmetry-resolved basis for a DoF-object under the action of a com
     group to be resolved.
 
 # Keyword Arguments
-- `norm_type::Type`: The narrowest real type for the norms. They are stored in the real
-    type of `norm_type` promoted with the factor type of the symmetry group, see
-    [`normtype`](@ref). It defaults to `Bool` if no element of `csg` changes a state, as
-    all norms are then assumed to be one, and to `Float64` otherwise.
+- `norm_type::Union{Type,Nothing}=nothing`: Deprecated and has no effect.
 - `is_sorted::Bool=false`: Retained for backwards compatibility and has no effect: the
     states are enumerated in ascending order, so the returned basis is always sorted.
 
 # Returns
 - [`SymBasis.Bases.Basis`](@ref): The generated symmetry-resolved basis.
+
+Throws an `ArgumentError` if a norm does not fit in the type of the norms.
 """
 function basis(
     ::DoFObject{B,T_s,T},
     N::Integer,
     csg::CombSymGroup{B,T_s,T};
-    norm_type::Type=_default_norm_type(csg),
+    norm_type::Union{Type,Nothing}=nothing,
     is_sorted::Bool=false,
 ) where {T,B,T_s}
-    _check_norm_type(norm_type)
-    T_F = _basis_factortype(norm_type, csg)
+    _deprecate_norm_type(norm_type)
+    T_F = _basis_factortype(_default_norm_type(csg), csg)
     T_n = real(T_F)
     F₀ = zero(Base.promote_op(+, T_F, T_F))
     _check_norms_fit(typeof(F₀), length(csg.cycles))

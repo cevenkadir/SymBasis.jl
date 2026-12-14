@@ -1832,17 +1832,12 @@ end
         # (basis, norm type, factor type)
         for (b, T_n, F) in (
             (basis(spin, 4), Bool, Bool),
-            (basis(spin, 4; norm_type=Float64), Float64, Float64),
             (basis(spin, 4, sz), Bool, Bool),
             (basis(spin, 4, sz ∘ sz), Bool, Bool),
-            (basis(spin, 4, sz; norm_type=Int), Int, Int),
             (basis(spin, 4, pr), Float64, Float64),
             (basis(spin, 4, sz ∘ pr), Float64, Float64),
-            (basis(spin, 4, pr; norm_type=Int), Int, Int),
+            (basis(spin, 4, tr), Float64, ComplexF64),
             (basis(spin, 4, sz ∘ tr), Float64, ComplexF64),
-            (basis(spin, 4, sz; norm_type=Float32), Float32, Float32),
-            (basis(spin, 4, sz ∘ sz; norm_type=Float64), Float64, Float64),
-            (basis(spin, 4, tr; norm_type=Float32), Float64, ComplexF64),
         )
             @test normtype(b) == eltype(b.norms) == T_n
             @test factortype(b) == F
@@ -1850,11 +1845,9 @@ end
             @test @inferred(representative(bi"0110"2, b))[2] isa F
         end
 
-        for sg in (sz, tr, pr, sz ∘ pr, sz ∘ tr), norm_type in (Bool, Int, Float32, Float64)
-            b = basis(spin, 4, sg; norm_type=norm_type)
+        for sg in (sz, tr, pr, sz ∘ pr, sz ∘ tr)
+            b = basis(spin, 4, sg)
             @test factortype(b) == promote_type(normtype(b), factortype(sg))
-            @test promote_type(normtype(b), norm_type) == normtype(b)
-            @test b.norms ≈ basis(spin, 4, sg; norm_type=Float64).norms
             for state in basis_states(basis(spin, 4))
                 @test representative(state, b)[2] isa factortype(b)
                 @test representative(state, sg)[2] isa factortype(sg)
@@ -1870,27 +1863,36 @@ end
         end
         @test normtype(@inferred(basis(spin, 4))) == Bool
 
-        # the norms of this group with `Bool` factors do not fit in `Bool`
+        # groups that change states, with factors of narrow types
         perms = [(; perm=circshift(1:4, -r)) for r in 0:3]
-        sg_bool = SymGroup(spin, perms, check_perm, apply_perm, ones(Bool, 4), 4)
-        for b_bool in (basis(spin, 4, sg_bool), basis(spin, 4, sz ∘ sg_bool))
-            @test normtype(b_bool) == factortype(b_bool) == Float64
+        for T_f in (Bool, Int8)
+            sg_narrow = SymGroup(spin, perms, check_perm, apply_perm, ones(T_f, 4), 4)
+            for (sg, sg_tr) in ((sg_narrow, tr), (sz ∘ sg_narrow, sz ∘ tr))
+                b = basis(spin, 4, sg)
+                @test normtype(b) == factortype(b) == Float64
+                @test b.norms ≈ basis(spin, 4, sg_tr).norms
+            end
         end
-        @test basis(spin, 4, sg_bool).norms ≈ basis(spin, 4, tr).norms
-        @test_throws ArgumentError basis(spin, 4, sg_bool; norm_type=Bool)
-        @test_throws ArgumentError basis(spin, 4, sz ∘ sg_bool; norm_type=Bool)
 
-        perms12 = [(; perm=circshift(1:12, -r)) for r in 0:11]
-        sg_bool12 = SymGroup(spin, perms12, check_perm, apply_perm, ones(Bool, 12), 12)
-        sg_int8 = SymGroup(spin, perms12, check_perm, apply_perm, ones(Int8, 12), 12)
-        sz12 = sym(TotalMagnetization(0, 12), spin)
-        @test_throws ArgumentError basis(spin, 12, sg_int8; norm_type=Int8)
-        @test_throws ArgumentError basis(spin, 12, sz12 ∘ sg_int8; norm_type=Int8)
-        @test normtype(basis(spin, 12, sg_int8)) == Float64
-        @test_throws ArgumentError basis(spin, 12, sg_bool12; norm_type=Int8)
-        b_uint8 = basis(spin, 12, sg_bool12; norm_type=UInt8)
-        @test normtype(b_uint8) == UInt8
-        @test b_uint8.norms ≈ basis(spin, 12, sg_bool12).norms
+        # groups that change no state, with norms other than one
+        sector = (; N0=2, N1=2, N=4)
+        sg_twice = SymGroup(spin, fill(sector, 2), check_Ns, apply_Ns, ones(Bool, 2), 4)
+        sg_int8 = SymGroup(spin, fill(sector, 12), check_Ns, apply_Ns, ones(Int8, 12), 4)
+        for sg in (sg_twice, sg_twice ∘ sz, sg_int8, sg_int8 ∘ sz)
+            @test_throws ArgumentError basis(spin, 4, sg)
+        end
+
+        @test_deprecated basis(spin, 4; norm_type=Float64)
+        @test_deprecated basis(spin, 4, sz; norm_type=Float64)
+        @test_deprecated basis(spin, 4, sz ∘ tr; norm_type=Float32)
+        if Base.JLOptions().depwarn != 2
+            @test (@test_deprecated basis(spin, 4; norm_type=Float64)) == basis(spin, 4)
+            for sg in (sz, sz ∘ tr)
+                b = @test_deprecated basis(spin, 4, sg; norm_type=Float32)
+                @test normtype(b) == normtype(basis(spin, 4, sg))
+                @test b.norms ≈ basis(spin, 4, sg).norms
+            end
+        end
 
         states = basis_states(basis(spin, 4, sz ∘ tr))
         norms = ones(Float32, length(states))
@@ -1911,12 +1913,6 @@ end
         b_unstable = basis(spin, 4, sg_unstable)
         @test isconcretetype(factortype(b_unstable))
         @test representative(bi"0011"2, b_unstable)[2] isa factortype(b_unstable)
-
-        @test_throws ArgumentError basis(spin, 4; norm_type=ComplexF64)
-        @test_throws ArgumentError basis(spin, 4, sz; norm_type=ComplexF64)
-        @test_throws ArgumentError basis(spin, 4, sz ∘ tr; norm_type=ComplexF64)
-        @test_throws ArgumentError basis(spin, 4; norm_type=Real)
-        @test_throws ArgumentError basis(spin, 4, sz; norm_type=Real)
     end
     @testset "is_commutative without a CombSymGroup" begin
         # No symmetry group, or a single `SymGroup`: trivially commutative (used to throw a

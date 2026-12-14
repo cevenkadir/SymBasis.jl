@@ -1,2 +1,2 @@
 N,config,nsamples,symbasis_mean_seconds_per_call,symbasis_std_seconds_per_call,xdiag_mean_seconds_per_call,xdiag_std_seconds_per_call
-12,U1+T(k=0)+P(p=1),10000,1.52630849e-6,5.970609963525968e-9,NA,NA
+12,U1+T(k=0)+P(p=1),10000,1.38766361e-6,2.6060400429472383e-9,NA,NA

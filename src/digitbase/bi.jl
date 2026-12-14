@@ -96,12 +96,27 @@ function Base.isequal(b1::TB, b2::TB) where {TB<:BaseInt}
     return isequal(b1.value, b2.value)
 end
 
+Base.convert(::Type{BaseInt{T,B}}, b::BaseInt{T,B}) where {T<:Integer,B} = b
+function Base.convert(::Type{BaseInt{T,B}}, b::BaseInt{<:Integer,B}) where {T<:Integer,B}
+    return BaseInt{T,B}(b.value)
+end
+
+function Base.promote_rule(
+    ::Type{BaseInt{T,B}}, ::Type{BaseInt{S,B}}
+) where {T<:Integer,S<:Integer,B}
+    return BaseInt{promote_type(T, S),B}
+end
+
+Base.one(::Type{T_bi}) where {T_bi<:BaseInt} = T_bi(1)
+Base.one(b::BaseInt) = one(typeof(b))
+
 """
     base(b)
     base(::Type)
 
-Return the base `B` of a [`SymBasis.DigitBase.BaseInt`](@ref) instance or type. Also defined
-for objects built on one, such as a [`SymBasis.DoFObjects.DoFObject`](@ref) or a
+Return the base `B` of a [`SymBasis.DigitBase.BaseInt`](@ref) or
+[`SymBasis.DigitBase.BaseIntRange`](@ref) instance or type. Also defined for objects built
+on one, such as a [`SymBasis.DoFObjects.DoFObject`](@ref) or a
 [`SymBasis.Bases.Basis`](@ref).
 
 See also [`valuetype`](@ref).
@@ -114,7 +129,8 @@ base(b::BaseInt) = base(typeof(b))
     valuetype(::Type)
 
 Return the integer type `T` storing the value of a [`SymBasis.DigitBase.BaseInt`](@ref)
-instance or type. Also defined for objects built on one, such as a
+instance or type, or of the elements of a [`SymBasis.DigitBase.BaseIntRange`](@ref) instance
+or type. Also defined for objects built on one, such as a
 [`SymBasis.DoFObjects.DoFObject`](@ref) or a [`SymBasis.Bases.Basis`](@ref).
 
 See also [`base`](@ref).

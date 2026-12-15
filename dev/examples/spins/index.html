@@ -11,21 +11,20 @@ dofo = dof_object(Spin(1 // 1)) # define a DoF-object for spin-1
 Sz = 0 # total magnetization quantum number
 sg_Sz = sym(TotalMagnetization(Sz, N), dofo) # define the symmetry group for total magnetization
 
-b = basis(dofo, N, sg_Sz) # generate the basis that resolves the total magnetization symmetry</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Basis{BaseInt{UInt64, 3},Float64} with 19 states
+b = basis(dofo, N, sg_Sz) # generate the basis that resolves the total magnetization symmetry</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Basis{BaseInt{UInt64, 3},Bool} with 19 states
   states: Vector{BaseInt{UInt64, 3}}
-  norms : Vector{Float64}
-  symmetry group: SymGroup{3, Rational{Int64}, UInt64, Vector{@NamedTuple{wc::WeightedCounts{1, 3}, N::Int64}}, typeof(check_Ns), typeof(apply_Ns), typeof(phase_unity), Vector{Float64}}
-  first 10 states/norms:
-    (22)₃    (norm=1.0)
-    (112)₃   (norm=1.0)
-    (121)₃   (norm=1.0)
-    (202)₃   (norm=1.0)
-    (211)₃   (norm=1.0)
-    (220)₃   (norm=1.0)
-    (1012)₃  (norm=1.0)
-    (1021)₃  (norm=1.0)
-    (1102)₃  (norm=1.0)
-    (1111)₃  (norm=1.0)
+  symmetry group: SymGroup{3, Rational{Int64}, UInt64, Bool, Vector{@NamedTuple{wc::WeightedCounts{1, 3}, N::Int64}}, typeof(check_Ns), typeof(apply_Ns), typeof(phase_unity), Vector{Bool}}
+  first 10 states:
+    (22)₃
+    (112)₃
+    (121)₃
+    (202)₃
+    (211)₃
+    (220)₃
+    (1012)₃
+    (1021)₃
+    (1102)₃
+    (1111)₃
     ⋮
 </code></pre><p>This will generate a basis that consists of the basis states with total magnetization quantum number <span>$S^z = 0$</span> for a system of 4 spin-1 objects. Note that a spin-1 site has three local states, so the basis states are stored as base-3 integers rather than the base-2 ones used for spin-1/2.</p><h2 id="Spin-1/2-objects-on-a-2D-square-lattice-with-total-magnetization,-translational,-and-spatial-reflection-symmetries"><a class="docs-heading-anchor" href="#Spin-1/2-objects-on-a-2D-square-lattice-with-total-magnetization,-translational,-and-spatial-reflection-symmetries">Spin-1/2 objects on a 2D square lattice with total magnetization, translational, and spatial reflection symmetries</a><a id="Spin-1/2-objects-on-a-2D-square-lattice-with-total-magnetization,-translational,-and-spatial-reflection-symmetries-1"></a><a class="docs-heading-anchor-permalink" href="#Spin-1/2-objects-on-a-2D-square-lattice-with-total-magnetization,-translational,-and-spatial-reflection-symmetries" title="Permalink"></a></h2><p>This example is a system of spin-1/2 objects on a 2D square lattice with total magnetization, translational, and spatial reflection symmetries all resolved at once. We define the DoF-object for spin-1/2, define the symmetry groups for each of the three symmetries, then combine them to generate the basis for a system of 12 spin-1/2 objects on the lattice.</p><pre><code class="language-julia hljs">using SymBasis
 
@@ -71,7 +70,7 @@ csg = sg_Sz ∘ sg_translational_x ∘ sg_reflection_x ∘ sg_translational_y �
 b = basis(dofo, N, csg) # generate the basis that resolves all three symmetries</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Basis{BaseInt{UInt64, 2},Float64} with 14 states
   states: Vector{BaseInt{UInt64, 2}}
   norms : Vector{Float64}
-  symmetry group: CombSymGroup{2, Rational{Int64}, UInt64, Array{Tuple{@NamedTuple{N0::Int64, N1::Int64, N::Int64}, Vararg{@NamedTuple{perm::BitPermutations.BitPermutation{UInt64, BitPermutations.GRPNetwork{UInt64}}, invperm::Vector{Int64}}, 4}}, 5}, Tuple{typeof(check_Ns), Vararg{typeof(check_perm), 4}}, Tuple{typeof(apply_Ns), Vararg{typeof(apply_perm), 4}}, NTuple{5, typeof(phase_unity)}, Array{ComplexF64, 5}}
+  symmetry group: CombSymGroup{2, Rational{Int64}, UInt64, ComplexF64, Array{Tuple{@NamedTuple{N0::Int64, N1::Int64, N::Int64}, Vararg{@NamedTuple{perm::BitPermutations.BitPermutation{UInt64, BitPermutations.AVXCopyGather{UInt64, 64}}, invperm::Vector{Int64}}, 4}}, 5}, Tuple{typeof(check_Ns), Vararg{typeof(check_perm), 4}}, Tuple{typeof(apply_Ns), Vararg{typeof(apply_perm), 4}}, NTuple{5, typeof(phase_unity)}, Array{ComplexF64, 5}}
   first 10 states/norms:
     (100110111)₂  (norm=48.0)
     (100111011)₂  (norm=48.0)
@@ -84,4 +83,4 @@ b = basis(dofo, N, csg) # generate the basis that resolves all three symmetries<
     (101101110)₂  (norm=48.0)
     (101111010)₂  (norm=48.0)
     ⋮
-</code></pre><p>This will generate a basis that consists of the basis states with total magnetization quantum number <span>$S^z = 0$</span>, momentum quantum numbers <span>$k_x = 0$</span> and <span>$k_y = 0$</span>, and parity quantum numbers <span>$p_x = -1$</span> and <span>$p_y = 1$</span> for a system of 12 spin-1/2 objects on a 2D square lattice. The basis states in this combined symmetry sector will be linear combinations of the product states that are invariant under the total magnetization, translational, and spatial reflection symmetry operations. Each basis state in this combined symmetry sector will have a specific normalization factor that accounts for the number of states that are combined to form the invariant state under the symmetry operations.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../../manual/operator_construction/">« Operator construction</a><a class="docs-footer-nextpage" href="../level_statistics/">Level statistics as a completeness test »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Tuesday 15 December 2026 13:20">Tuesday 15 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+</code></pre><p>This will generate a basis that consists of the basis states with total magnetization quantum number <span>$S^z = 0$</span>, momentum quantum numbers <span>$k_x = 0$</span> and <span>$k_y = 0$</span>, and parity quantum numbers <span>$p_x = -1$</span> and <span>$p_y = 1$</span> for a system of 12 spin-1/2 objects on a 2D square lattice. The basis states in this combined symmetry sector will be linear combinations of the product states that are invariant under the total magnetization, translational, and spatial reflection symmetry operations. Each basis state in this combined symmetry sector will have a specific normalization factor that accounts for the number of states that are combined to form the invariant state under the symmetry operations.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../../manual/operator_construction/">« Operator construction</a><a class="docs-footer-nextpage" href="../level_statistics/">Level statistics as a completeness test »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Tuesday 15 December 2026 16:04">Tuesday 15 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

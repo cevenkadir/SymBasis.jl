@@ -1,2 +1,2 @@
 N,config,nsamples,quspin_mean_seconds_per_call,quspin_std_seconds_per_call
-12,U1+T(k=0)+P(p=1),10000,1.8339762900001231e-06,3.766588903894419e-08
+12,U1+T(k=0)+P(p=1),10000,2.648449709999454e-06,2.19749733635698e-09
